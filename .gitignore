@@ -1,0 +1,10 @@
+/terraform-provider-testudo
+/dist/
+*.exe
+.terraform/
+.terraform.lock.hcl
+*.tfstate
+*.tfstate.*
+crash.log
+.idea/
+.vscode/
