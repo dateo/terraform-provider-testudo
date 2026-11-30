@@ -15,6 +15,7 @@ All notable changes to this provider are documented here. The format follows
 - Services kinds: resources `testudo_dhcp_scope` (with reservations, by host or by address), `testudo_dns_resolver` (with domain forwards), `testudo_dns_record`, `testudo_ntp_service` and `testudo_router_advert`, each with a data source by `id` or `name` and a list data source.
 - Identity and access kinds: resources `testudo_role`, `testudo_group`, `testudo_user` and `testudo_access_resource`, `testudo_access_policy`, with their data sources. A local user's password is write-only (`password_wo`, Terraform 1.11 or later), set by `POST /users/{id}/password` after the create and when `password_wo_version` changes. There is no `testudo_api_token` resource: Testudo does not let an API token create or change tokens.
 - Routing and WAN kinds: `testudo_bgp_neighbor`, `testudo_ospf_area`, `testudo_path_policy`, `testudo_dhcp_relay`, `testudo_dhcpv6_client`, `testudo_pppoe` (list: `testudo_pppoe_sessions`), `testudo_dynamic_dns` (list: `testudo_dynamic_dns_entries`; the API's `provider` is `dns_provider`, a name Terraform reserves), `testudo_xdp_filter` and `testudo_app_rule`, with their data sources. BGP session secrets and PPPoE passwords are credentials; the old inline fields are hidden.
+- Load balancer and PKI kinds: `testudo_lb_backend_pool` (backends and a health check), `testudo_lb_service`, `testudo_lb_router` and `testudo_middleware`, and `testudo_certificate_authority`, with their data sources.
 
 ## 0.1.0 (2026-11-30)
 

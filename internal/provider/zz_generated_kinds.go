@@ -50,6 +50,11 @@ var generatedResources = []func() resource.Resource{
 	newDynamicDnsResource,
 	newXdpFilterResource,
 	newAppRuleResource,
+	newLbBackendPoolResource,
+	newLbRouterResource,
+	newLbServiceResource,
+	newMiddlewareResource,
+	newCertificateAuthorityResource,
 }
 
 // generatedDataSources are their data sources.
@@ -136,4 +141,14 @@ var generatedDataSources = []func() datasource.DataSource{
 	newXdpFiltersDataSource,
 	newAppRuleDataSource,
 	newAppRulesDataSource,
+	newLbBackendPoolDataSource,
+	newLbBackendPoolsDataSource,
+	newLbRouterDataSource,
+	newLbRoutersDataSource,
+	newLbServiceDataSource,
+	newLbServicesDataSource,
+	newMiddlewareDataSource,
+	newMiddlewaresDataSource,
+	newCertificateAuthorityDataSource,
+	newCertificateAuthoritiesDataSource,
 }
