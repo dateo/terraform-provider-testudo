@@ -1,0 +1,5 @@
+kinds:
+  - kind: widget
+  - kind: zone
+    name: site_zone
+    plural: site_zones

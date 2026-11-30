@@ -205,9 +205,9 @@ func stringOr(v types.String, fallback string) string {
 }
 
 func (p *testudoProvider) Resources(_ context.Context) []func() resource.Resource {
-	return nil
+	return generatedResources
 }
 
 func (p *testudoProvider) DataSources(_ context.Context) []func() datasource.DataSource {
-	return nil
+	return generatedDataSources
 }

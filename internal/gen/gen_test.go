@@ -1,0 +1,302 @@
+// Copyright (c) dateo
+// SPDX-License-Identifier: MPL-2.0
+
+package gen
+
+import (
+	"bytes"
+	"encoding/json"
+	"flag"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+)
+
+var update = flag.Bool("update", false, "rewrite the golden files in testdata/golden")
+
+// TestGolden runs the generator on testdata/openapi.json, a reduced schema
+// with every construct the generator handles, and compares the output with
+// testdata/golden. Run `go test ./internal/gen -update` after an intended
+// change and review the diff.
+func TestGolden(t *testing.T) {
+	out := t.TempDir()
+	examples := t.TempDir()
+	err := Run(Options{Schema: "testdata/openapi.json", Kinds: "testdata/kinds.yaml", Out: out, Examples: examples})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	got := map[string][]byte{}
+	for _, dir := range []string{out, examples} {
+		err := filepath.WalkDir(dir, func(p string, d os.DirEntry, err error) error {
+			if err != nil || d.IsDir() {
+				return err
+			}
+			rel, _ := filepath.Rel(dir, p)
+			if dir == examples {
+				rel = filepath.Join("examples", rel)
+			}
+			b, err := os.ReadFile(p)
+			got[rel] = b
+			return err
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	golden := "testdata/golden"
+	if *update {
+		if err := os.RemoveAll(golden); err != nil {
+			t.Fatal(err)
+		}
+		for rel, b := range got {
+			p := filepath.Join(golden, rel+".golden")
+			if err := os.MkdirAll(filepath.Dir(p), 0o755); err != nil {
+				t.Fatal(err)
+			}
+			if err := os.WriteFile(p, b, 0o644); err != nil { //nolint:gosec // test data
+				t.Fatal(err)
+			}
+		}
+		return
+	}
+
+	want := map[string][]byte{}
+	err = filepath.WalkDir(golden, func(p string, d os.DirEntry, err error) error {
+		if err != nil || d.IsDir() {
+			return err
+		}
+		rel, _ := filepath.Rel(golden, p)
+		b, err := os.ReadFile(p)
+		want[strings.TrimSuffix(rel, ".golden")] = b
+		return err
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for rel, b := range got {
+		w, ok := want[rel]
+		switch {
+		case !ok:
+			t.Errorf("%s: generated but has no golden file (run with -update)", rel)
+		case !bytes.Equal(b, w):
+			t.Errorf("%s differs from its golden file (run with -update and review the diff)\n--- got ---\n%s", rel, b)
+		}
+	}
+	for rel := range want {
+		if _, ok := got[rel]; !ok {
+			t.Errorf("%s: golden file but nothing generated", rel)
+		}
+	}
+}
+
+// TestMapping checks the mapping rules on the reduced schema directly, so a
+// golden file that is updated without review still cannot change them
+// unnoticed.
+func TestMapping(t *testing.T) {
+	kf, err := LoadKinds("testdata/kinds.yaml")
+	if err != nil {
+		t.Fatal(err)
+	}
+	kinds, err := Load("testdata/openapi.json", kf)
+	if err != nil {
+		t.Fatal(err)
+	}
+	w := kinds[0]
+	if w.Path != "widgets" || w.Plural != "widgets" || w.TFName != "widget" {
+		t.Errorf("names %+v", w)
+	}
+	z := kinds[1]
+	if z.TFName != "site_zone" || z.Plural != "site_zones" || z.Path != "zones" {
+		t.Errorf("renamed kind %+v", z)
+	}
+	attr := func(attrs []*Attr, name string) *Attr {
+		t.Helper()
+		for _, a := range attrs {
+			if a.Name == name {
+				return a
+			}
+		}
+		t.Fatalf("no attribute %s", name)
+		return nil
+	}
+
+	checks := []struct {
+		name string
+		ok   func(a *Attr) bool
+	}{
+		{"id", func(a *Attr) bool { return a.Computed && a.ReadOnly && a.UseStateForUnknown && !a.Optional }},
+		{"version", func(a *Attr) bool { return a.Computed && a.ReadOnly && !a.UseStateForUnknown }},
+		{"updated_at", func(a *Attr) bool { return a.ReadOnly && !a.UseStateForUnknown && a.DateTime }},
+		{"name", func(a *Attr) bool { return a.Required && has(a.Validators, "RegexMatches") }},
+		{"scope", func(a *Attr) bool {
+			return a.Optional && a.Computed && strings.Contains(a.Default, `"global"`) && has(a.Validators, "site:[0-9a-f-]{36}")
+		}},
+		{"mode", func(a *Attr) bool { return a.Required && has(a.Validators, `stringvalidator.OneOf("simple", "url")`) }},
+		{"url", func(a *Attr) bool { return a.Optional && !a.Computed }},
+		{"port", func(a *Attr) bool {
+			return a.Type == TInt64 && has(a.Validators, "int64validator.AtLeast(1)") && has(a.Validators, "AtMost(65535)")
+		}},
+		{"weight", func(a *Attr) bool { return a.Type == TFloat64 && strings.Contains(a.Description, "Unit: percent") }},
+		{"at", func(a *Attr) bool { return strings.Contains(a.Description, "Format: `15:04`") }},
+		{"zone", func(a *Attr) bool { return a.Type == TString && strings.Contains(a.Description, "`testudo_site_zone`") }},
+		{"members", func(a *Attr) bool {
+			return a.Type == TSet && a.Elem == TString && has(a.Validators, "setvalidator.SizeAtMost(8)") &&
+				strings.Contains(a.Description, "`testudo_widget` or `testudo_site_zone`")
+		}},
+		{"tags", func(a *Attr) bool {
+			return a.Type == TList && has(a.Validators, "listvalidator.SizeAtLeast(1)") && has(a.Validators, "ValueStringsAre(stringvalidator.OneOf")
+		}},
+		{"ports", func(a *Attr) bool { return a.Type == TList && a.Elem == TInt64 && has(a.Validators, "ValueInt64sAre") }},
+		{"labels", func(a *Attr) bool { return a.Type == TMap && has(a.Validators, "mapvalidator.SizeAtMost(32)") }},
+		{"password_wo", func(a *Attr) bool {
+			return a.WriteOnly && a.Sensitive && a.Optional && a.JSON == "password" && a.VersionAttr == "password_wo_version"
+		}},
+		{"password_wo_version", func(a *Attr) bool { return a.WOVersion && a.Type == TInt64 && a.Optional }},
+		{"owner_email", func(a *Attr) bool { return !a.Sensitive }},
+		{"made_with", func(a *Attr) bool {
+			return a.Type == TObject && a.Computed && a.Attrs[0].Computed && a.Attrs[0].ReadOnly
+		}},
+		{"health", func(a *Attr) bool { return a.Type == TObject && a.Optional }},
+		{"backends", func(a *Attr) bool {
+			return a.Type == TListObject && attr(a.Attrs, "address").Required && attr(a.Attrs, "weight").Default == "int64default.StaticInt64(1)"
+		}},
+		{"overrides", func(a *Attr) bool {
+			v := attr(a.Attrs, "values")
+			s := attr(a.Attrs, "scope")
+			return a.Type == TListObject && v.Type == TJSON && has(s.Validators, `stringvalidator.NoneOf("global")`)
+		}},
+	}
+	for _, c := range checks {
+		if a := attr(w.Attrs, c.name); !c.ok(a) {
+			b, _ := json.MarshalIndent(a, "", " ")
+			t.Errorf("%s mapped wrong:\n%s", c.name, b)
+		}
+	}
+	if _, err := json.Marshal(w); err != nil {
+		t.Fatal(err)
+	}
+
+	// A kind whose scopes exclude global needs scope set.
+	if s := attr(z.Attrs, "scope"); !s.Required || s.Default != "" {
+		t.Errorf("scope without global: %+v", s)
+	}
+
+	wantConds := map[string]Condition{
+		"url":           {Kind: "requiredIf", Target: `path.MatchRoot("url")`, Other: "mode", Values: []string{"url"}},
+		"gateway":       {Kind: "requiredWithout", Target: `path.MatchRoot("gateway")`, Other: "gateway_group", Values: []string{}},
+		"gateway_group": {Kind: "excludedWith", Target: `path.MatchRoot("gateway_group")`, Other: "gateway", Values: []string{}},
+		"mail_from":     {Kind: "requiredWith", Target: `path.MatchRoot("mail_from")`, Other: "mail_to", Values: []string{}},
+		"health.path":   {Kind: "requiredIf", Target: `path.MatchRoot("health").AtName("path")`, Other: "type", Values: []string{"http"}},
+	}
+	if len(w.Conditions) != len(wantConds) {
+		t.Errorf("conditions %+v", w.Conditions)
+	}
+	for _, c := range w.Conditions {
+		found := false
+		for _, want := range wantConds {
+			if c.Target == want.Target {
+				found = true
+				if c.Kind != want.Kind || c.Other != want.Other || strings.Join(c.Values, ",") != strings.Join(want.Values, ",") {
+					t.Errorf("condition %+v, want %+v", c, want)
+				}
+			}
+		}
+		if !found {
+			t.Errorf("unexpected condition %+v", c)
+		}
+	}
+}
+
+func has(vs []string, sub string) bool {
+	for _, v := range vs {
+		if strings.Contains(v, sub) {
+			return true
+		}
+	}
+	return false
+}
+
+// TestRejectsUnknownConstructs makes sure the generator fails loudly on a
+// schema construct it does not map, instead of dropping it.
+func TestRejectsUnknownConstructs(t *testing.T) {
+	cases := map[string]struct {
+		prop string
+		want string
+	}{
+		"oneOf":              {`{"oneOf":[{"type":"string"},{"type":"integer"}]}`, "unsupported schema keywords [oneOf]"},
+		"new extension":      {`{"type":"string","x-new":true}`, "unsupported schema keywords [x-new]"},
+		"type list":          {`{"type":["string","null"]}`, "unsupported type"},
+		"secret int":         {`{"type":"integer","x-secret":true}`, "x-secret on a tInt64"},
+		"bad condition":      {`{"type":"string","x-required-if":"Nope x"}`, `names field "Nope"`},
+		"free-form array":    {`{"type":"array","items":{"type":"object"}}`, "array of free-form objects"},
+		"array w/o items":    {`{"type":"array"}`, "array without items"},
+		"reserved attribute": {`{"type":"string"}`, "reserved by Terraform"},
+	}
+	for name, tc := range cases {
+		t.Run(name, func(t *testing.T) {
+			propName := "field"
+			if name == "reserved attribute" {
+				propName = "count"
+			}
+			dir := t.TempDir()
+			schema := `{"paths":{"/api/v1/things/{id}":{"get":{"responses":{"200":{"content":{"application/json":{"schema":{"$ref":"#/components/schemas/Thing"}}}}}},"put":{}}},
+"components":{"schemas":{"Thing":{"type":"object","x-kind":"thing","properties":{"` + propName + `":` + tc.prop + `}}}}}`
+			if err := os.WriteFile(filepath.Join(dir, "openapi.json"), []byte(schema), 0o600); err != nil {
+				t.Fatal(err)
+			}
+			if err := os.WriteFile(filepath.Join(dir, "kinds.yaml"), []byte("kinds:\n  - kind: thing\n"), 0o600); err != nil {
+				t.Fatal(err)
+			}
+			err := Run(Options{Schema: filepath.Join(dir, "openapi.json"), Kinds: filepath.Join(dir, "kinds.yaml"), Out: dir})
+			if err == nil || !strings.Contains(err.Error(), tc.want) {
+				t.Fatalf("err = %v, want %q", err, tc.want)
+			}
+		})
+	}
+}
+
+func TestKindsFileErrors(t *testing.T) {
+	for name, body := range map[string]string{
+		"unknown key":  "kinds:\n  - kind: zone\n    plurals: x\n",
+		"no kind":      "kinds:\n  - name: x\n",
+		"listed twice": "kinds:\n  - kind: zone\n  - kind: zone\n",
+	} {
+		p := filepath.Join(t.TempDir(), "kinds.yaml")
+		if err := os.WriteFile(p, []byte(body), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := LoadKinds(p); err == nil {
+			t.Errorf("%s: accepted", name)
+		}
+	}
+	kf := &KindsFile{Kinds: []KindConfig{{Kind: "nope"}}}
+	if _, err := Load("testdata/openapi.json", kf); err == nil || !strings.Contains(err.Error(), `no schema has x-kind "nope"`) {
+		t.Errorf("unknown kind: %v", err)
+	}
+}
+
+// TestRemovesStaleFiles checks that a kind taken out of kinds.yaml loses
+// its generated file.
+func TestRemovesStaleFiles(t *testing.T) {
+	out := t.TempDir()
+	stale := filepath.Join(out, "zz_generated_gone.go")
+	if err := os.WriteFile(stale, []byte("package provider\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	keep := filepath.Join(out, "handwritten.go")
+	if err := os.WriteFile(keep, []byte("package provider\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := Run(Options{Schema: "testdata/openapi.json", Kinds: "testdata/kinds.yaml", Out: out}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := os.Stat(stale); !os.IsNotExist(err) {
+		t.Error("stale generated file kept")
+	}
+	if _, err := os.Stat(keep); err != nil {
+		t.Error("hand-written file removed")
+	}
+}

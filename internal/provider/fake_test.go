@@ -1,0 +1,265 @@
+// Copyright (c) dateo
+// SPDX-License-Identifier: MPL-2.0
+
+package provider
+
+import (
+	"encoding/json"
+	"fmt"
+	"io"
+	"net/http"
+	"net/http/httptest"
+	"strconv"
+	"strings"
+	"sync"
+	"testing"
+	"time"
+)
+
+// fakeAPI is an in-memory Testudo for unit tests of the generated
+// resources: CRUD per kind with versions and If-Match, commit-confirm, and
+// the zero values the real server leaves out (omitempty).
+type fakeAPI struct {
+	t       *testing.T
+	mu      sync.Mutex
+	objects map[string]map[string]map[string]any // path segment -> id -> object
+	index   int64
+	pending int64
+	// writes counts writes per method, to check that a step changed nothing.
+	writes map[string]int
+}
+
+func newFakeAPI(t *testing.T) (*fakeAPI, *httptest.Server) {
+	t.Helper()
+	f := &fakeAPI{t: t, objects: map[string]map[string]map[string]any{}, writes: map[string]int{}}
+	srv := httptest.NewTLSServer(f)
+	t.Cleanup(srv.Close)
+	return f, srv
+}
+
+// alwaysSent are fields the real server sends even when empty.
+var alwaysSent = map[string]bool{"id": true, "name": true, "scope": true, "version": true, "created_at": true, "updated_at": true}
+
+// fakeRefFields are reference fields, for in_use on delete.
+var fakeRefFields = []string{"from_zones", "to_zones", "members", "from_addresses", "to_addresses"}
+
+func (f *fakeAPI) ServeHTTP(w http.ResponseWriter, r *http.Request) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	w.Header().Set("Content-Type", "application/json")
+	if r.Header.Get("Authorization") != "Bearer test" {
+		problem(w, 401, "unauthorized", "authentication required")
+		return
+	}
+	p := strings.TrimPrefix(r.URL.Path, "/api/v1/")
+	switch {
+	case p == "whoami":
+		_, _ = io.WriteString(w, `{"name":"terraform","permissions":["*"]}`)
+		return
+	case p == "apply" && r.Method == http.MethodGet:
+		var pend any
+		if f.pending != 0 {
+			pend = map[string]any{"index": f.pending, "actor": "terraform", "deadline": time.Now().Add(time.Minute).Format(time.RFC3339)}
+		}
+		_ = json.NewEncoder(w).Encode(map[string]any{"index": f.index, "pending": pend})
+		return
+	case p == "apply/confirm":
+		if f.pending == 0 {
+			problem(w, 409, "nothing_pending", "no change is waiting for confirmation")
+			return
+		}
+		f.pending = 0
+		w.WriteHeader(http.StatusNoContent)
+		return
+	}
+
+	seg, id, hasID := strings.Cut(p, "/")
+	objs := f.objects[seg]
+	if objs == nil {
+		objs = map[string]map[string]any{}
+		f.objects[seg] = objs
+	}
+	if r.Method != http.MethodGet && f.pending != 0 {
+		problem(w, 423, "pending", "a change is waiting for confirmation")
+		return
+	}
+
+	switch {
+	case r.Method == http.MethodGet && !hasID:
+		out := []map[string]any{}
+		q := r.URL.Query().Get("q")
+		for _, o := range objs {
+			if q == "" || strings.Contains(q, fmt.Sprint(o["name"])) {
+				out = append(out, o)
+			}
+		}
+		_ = json.NewEncoder(w).Encode(out)
+	case r.Method == http.MethodGet:
+		o, ok := objs[id]
+		if !ok {
+			problem(w, 404, "not_found", "no such object")
+			return
+		}
+		f.answer(w, 200, o)
+	case r.Method == http.MethodPost:
+		var in map[string]any
+		_ = json.NewDecoder(r.Body).Decode(&in)
+		id, _ := in["id"].(string)
+		if id == "" {
+			problem(w, 422, "invalid", "id missing")
+			return
+		}
+		if in["name"] == "invalid" {
+			b, _ := json.Marshal(map[string]any{"error": "invalid", "message": "invalid", "fields": []any{map[string]any{"field": "name", "rule": "objname", "message": "is not allowed"}}})
+			w.WriteHeader(422)
+			_, _ = w.Write(b)
+			return
+		}
+		now := time.Now().UTC().Format(time.RFC3339)
+		in["version"], in["created_at"], in["updated_at"], in["created_by"] = 1, now, now, "terraform"
+		objs[id] = f.store(in)
+		f.commit(w)
+		f.writes["POST"]++
+		f.answer(w, 201, objs[id])
+	case r.Method == http.MethodPut:
+		cur, ok := objs[id]
+		if !ok {
+			problem(w, 404, "not_found", "no such object")
+			return
+		}
+		if !f.ifMatch(w, r, cur) {
+			return
+		}
+		var in map[string]any
+		_ = json.NewDecoder(r.Body).Decode(&in)
+		in["version"] = toInt(cur["version"]) + 1
+		in["created_at"], in["created_by"] = cur["created_at"], cur["created_by"]
+		in["updated_at"] = time.Now().UTC().Format(time.RFC3339)
+		objs[id] = f.store(in)
+		f.commit(w)
+		f.writes["PUT"]++
+		f.answer(w, 200, objs[id])
+	case r.Method == http.MethodDelete:
+		cur, ok := objs[id]
+		if !ok {
+			problem(w, 404, "not_found", "no such object")
+			return
+		}
+		if !f.ifMatch(w, r, cur) {
+			return
+		}
+		if users := f.usedBy(id); len(users) > 0 {
+			b, _ := json.Marshal(map[string]any{"error": "in_use", "message": "still referenced", "used_by": users})
+			w.WriteHeader(409)
+			_, _ = w.Write(b)
+			return
+		}
+		delete(objs, id)
+		f.commit(w)
+		f.writes["DELETE"]++
+		w.WriteHeader(http.StatusNoContent)
+	default:
+		problem(w, 405, "bad_request", "method")
+	}
+}
+
+// store drops zero values, as the server's omitempty does.
+func (f *fakeAPI) store(in map[string]any) map[string]any {
+	out := map[string]any{}
+	for k, v := range in {
+		if alwaysSent[k] || !isZero(v) {
+			out[k] = v
+		}
+	}
+	if _, ok := out["scope"]; !ok {
+		out["scope"] = "global"
+	}
+	return out
+}
+
+func (f *fakeAPI) ifMatch(w http.ResponseWriter, r *http.Request, cur map[string]any) bool {
+	h := strings.Trim(r.Header.Get("If-Match"), `"`)
+	if h == "" {
+		problem(w, 428, "precondition_required", "If-Match with the object version is required")
+		return false
+	}
+	if v, _ := strconv.ParseInt(h, 10, 64); v != toInt(cur["version"]) {
+		b, _ := json.Marshal(map[string]any{"error": "conflict", "message": "the object changed", "current_version": cur["version"],
+			"diff": []any{map[string]any{"field": "description", "yours": nil, "current": cur["description"]}}})
+		w.WriteHeader(409)
+		_, _ = w.Write(b)
+		return false
+	}
+	return true
+}
+
+func (f *fakeAPI) usedBy(id string) []map[string]any {
+	var out []map[string]any
+	for seg, objs := range f.objects {
+		for oid, o := range objs {
+			for _, field := range fakeRefFields {
+				refs, _ := o[field].([]any)
+				for _, ref := range refs {
+					if ref == id {
+						out = append(out, map[string]any{"kind": seg, "id": oid, "name": o["name"], "field": field})
+					}
+				}
+			}
+		}
+	}
+	return out
+}
+
+// commit opens a pending change, as a change that reaches the kernel does.
+func (f *fakeAPI) commit(w http.ResponseWriter) {
+	f.index++
+	f.pending = f.index
+	w.Header().Set("Testudo-Pending", strconv.FormatInt(f.index, 10))
+	w.Header().Set("Testudo-Confirm-By", time.Now().Add(time.Minute).UTC().Format(time.RFC3339))
+}
+
+func (f *fakeAPI) answer(w http.ResponseWriter, status int, o map[string]any) {
+	w.Header().Set("ETag", fmt.Sprintf(`"%d"`, toInt(o["version"])))
+	w.WriteHeader(status)
+	_ = json.NewEncoder(w).Encode(o)
+}
+
+// edit changes an object behind Terraform's back.
+func (f *fakeAPI) edit(seg, name string, change func(map[string]any)) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	for _, o := range f.objects[seg] {
+		if o["name"] == name {
+			change(o)
+			o["version"] = toInt(o["version"]) + 1
+			return
+		}
+	}
+	f.t.Fatalf("no %s named %s", seg, name)
+}
+
+func (f *fakeAPI) count(seg string) int {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return len(f.objects[seg])
+}
+
+func toInt(v any) int64 {
+	switch x := v.(type) {
+	case int:
+		return int64(x)
+	case int64:
+		return x
+	case float64:
+		return int64(x)
+	case json.Number:
+		n, _ := x.Int64()
+		return n
+	}
+	return 0
+}
+
+func problem(w http.ResponseWriter, status int, code, msg string) {
+	w.WriteHeader(status)
+	_ = json.NewEncoder(w).Encode(map[string]any{"error": code, "message": msg})
+}

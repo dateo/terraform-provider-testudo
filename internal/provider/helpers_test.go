@@ -7,6 +7,7 @@ import (
 	"encoding/pem"
 	"net/http/httptest"
 	"os"
+	"strings"
 	"testing"
 )
 
@@ -26,3 +27,5 @@ func testAccPreCheck(t *testing.T) {
 		}
 	}
 }
+
+func stringsReader(s string) *strings.Reader { return strings.NewReader(s) }
