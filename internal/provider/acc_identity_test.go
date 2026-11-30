@@ -73,31 +73,28 @@ resource "testudo_user" "u" {
 	resource.Test(t, tc)
 }
 
-// TestAccAccess: an access resource (SSH to a host) and a policy that lets
-// a user ask for it, with approval.
+// TestAccAccess: an access resource (SSH to an address) and a policy that
+// lets a user ask for it, with approval.
 func TestAccAccess(t *testing.T) {
-	accNeeds(t, "access_resource", "access_policy", "user", "host")
-	host, res, pol, user := accName("srv"), accName("ssh"), accName("pol"), accName("alice")
+	accNeeds(t, "access_resource", "access_policy", "user")
+	res, pol, user := accName("ssh"), accName("pol"), accName("alice")
 	cfg := func(port, duration string) string {
 		return accConfig(fmt.Sprintf(`
-resource "testudo_host" "srv" {
-  name      = %[1]q
-  addresses = ["198.51.100.90"]
-}
-
 resource "testudo_user" "alice" {
   name     = %[4]q
   username = %[4]q
   source   = "local"
 }
 
+# Reached directly, the resource names its target address; a target host
+# would be reached by a virtual address (reach = "virtual").
 resource "testudo_access_resource" "ssh" {
-  name        = %[2]q
-  type        = "network"
-  protocol    = "tcp"
-  ports       = %[6]q
-  target_host = testudo_host.srv.id
-  reach       = "direct"
+  name     = %[2]q
+  type     = "network"
+  protocol = "tcp"
+  ports    = %[6]q
+  target   = "198.51.100.90"
+  reach    = "direct"
 }
 
 resource "testudo_access_policy" "p" {
@@ -107,14 +104,14 @@ resource "testudo_access_policy" "p" {
   max_duration      = %[5]q
   requires_approval = true
 }
-`, host, res, pol, user, duration, port))
+`, "", res, pol, user, duration, port))
 	}
 	resource.Test(t, accLifecycle(t,
 		cfg("22", "1h"),
 		cfg("2222", "2h"),
 		[]string{"testudo_access_resource.ssh", "testudo_access_policy.p"},
 		resource.ComposeAggregateTestCheckFunc(
-			resource.TestCheckResourceAttrPair("testudo_access_resource.ssh", "target_host", "testudo_host.srv", "id"),
+			resource.TestCheckResourceAttr("testudo_access_resource.ssh", "target", "198.51.100.90"),
 			resource.TestCheckResourceAttrPair("testudo_access_policy.p", "resource", "testudo_access_resource.ssh", "id"),
 			resource.TestCheckTypeSetElemAttrPair("testudo_access_policy.p", "users.*", "testudo_user.alice", "id"),
 		),
