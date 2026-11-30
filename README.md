@@ -11,7 +11,10 @@ terraform {
   }
 }
 
-provider "testudo" {}
+provider "testudo" {
+  endpoint = "https://fw.example.net:8443" # or TESTUDO_ENDPOINT
+  token    = var.testudo_token             # or TESTUDO_TOKEN
+}
 ```
 
 > Status: in development. No resources are available yet; see [#1](https://github.com/dateo/terraform-provider-testudo/issues/1) for the plan towards v0.1.0.
@@ -32,8 +35,18 @@ provider "testudo" {}
 | `make lint`     | Run golangci-lint                                              |
 | `make generate` | Run `go generate ./...`                                        |
 | `make docs`     | Regenerate `docs/` with tfplugindocs                           |
+| `make ci`       | Everything `test.yml` checks: build, lint, unit tests, and no diff after generate |
 
 `make docs` needs a `terraform` binary on the `PATH`.
+
+### The API schema
+
+`api/openapi.json` is a copy of Testudo's `internal/model/schema/openapi.json`; `api/SOURCE` records the Testudo commit it came from. Update it with
+
+```sh
+scripts/sync-schema.sh v1.2.3                                 # clones noahzmr/testudo
+TESTUDO_SRC=../../noahzmr/testudo scripts/sync-schema.sh main # uses a local clone
+```
 
 ### Using a local build
 
