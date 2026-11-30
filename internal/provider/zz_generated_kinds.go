@@ -30,6 +30,7 @@ var generatedResources = []func() resource.Resource{
 	newWgTunnelResource,
 	newWgPeerResource,
 	newIpsecTunnelResource,
+	newCredentialResource,
 }
 
 // generatedDataSources are their data sources.
@@ -76,4 +77,6 @@ var generatedDataSources = []func() datasource.DataSource{
 	newWgPeersDataSource,
 	newIpsecTunnelDataSource,
 	newIpsecTunnelsDataSource,
+	newCredentialDataSource,
+	newCredentialsDataSource,
 }

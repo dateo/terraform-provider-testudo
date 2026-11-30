@@ -318,6 +318,9 @@ func (e *emitter) specAttrs(attrs []*Attr) {
 		if a.VersionAttr != "" {
 			e.p(", VersionAttr: %q", a.VersionAttr)
 		}
+		if a.SetPath != "" {
+			e.p(", SetPath: %q", a.SetPath)
+		}
 		if len(a.Attrs) > 0 {
 			e.p(", Attrs: ")
 			e.specAttrs(a.Attrs)

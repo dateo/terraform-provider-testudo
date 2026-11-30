@@ -68,6 +68,11 @@ type attrSpec struct {
 	// change sends a new value on update.
 	WriteOnly   bool
 	VersionAttr string
+	// SetPath: a write-only value outside the schema (a credential's
+	// value). It goes in the create body; on update it never goes in the
+	// body but, when VersionAttr changed, by a PUT to this path ({id} for
+	// the object's id).
+	SetPath string
 	// WOVersion marks a <field>_wo_version attribute: state only, never
 	// sent.
 	WOVersion bool

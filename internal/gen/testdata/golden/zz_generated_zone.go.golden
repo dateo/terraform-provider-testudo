@@ -27,6 +27,8 @@ var siteZoneKind = &kindSpec{
 		{Name: "id", JSON: "id", Type: tString, ReadOnly: true},
 		{Name: "name", JSON: "name", Type: tString},
 		{Name: "scope", JSON: "scope", Type: tString},
+		{Name: "secret_wo", JSON: "secret", Type: tString, WriteOnly: true, VersionAttr: "secret_wo_version", SetPath: "zones/{id}/secret"},
+		{Name: "secret_wo_version", JSON: "secret", Type: tInt64, WOVersion: true},
 		{Name: "version", JSON: "version", Type: tInt64, ReadOnly: true},
 	},
 }
@@ -47,11 +49,13 @@ func siteZoneResourceSchema(ctx context.Context) rschema.Schema {
 	return rschema.Schema{
 		MarkdownDescription: "Manages a Testudo zone (`/api/v1/zones`).\n\nEvery change is applied in Testudo right away and confirmed by the provider (commit-confirm); see the commit-confirm guide. Import by id.",
 		Attributes: map[string]rschema.Attribute{
-			"id":       rschema.StringAttribute{Computed: true, PlanModifiers: []planmodifier.String{stringplanmodifier.UseStateForUnknown()}},
-			"name":     rschema.StringAttribute{Required: true, Validators: []validator.String{stringvalidator.LengthAtLeast(1)}},
-			"scope":    rschema.StringAttribute{Required: true, MarkdownDescription: "Global or one site or one node. Allowed here: `site`, `node`.", Validators: []validator.String{stringvalidator.RegexMatches(regexp.MustCompile(`^(site:[0-9a-f-]{36}|node:[0-9a-f-]{36})$`), "must be one of the scopes this kind allows: site, node"), stringvalidator.LengthAtLeast(1), stringvalidator.RegexMatches(regexp.MustCompile(`^(global|(site|node):[0-9a-f-]{36})$`), "must match ^(global|(site|node):[0-9a-f-]{36})$")}},
-			"version":  rschema.Int64Attribute{Computed: true},
-			"timeouts": timeouts.Attributes(ctx, timeouts.Opts{Create: true, Update: true, Delete: true}),
+			"id":                rschema.StringAttribute{Computed: true, PlanModifiers: []planmodifier.String{stringplanmodifier.UseStateForUnknown()}},
+			"name":              rschema.StringAttribute{Required: true, Validators: []validator.String{stringvalidator.LengthAtLeast(1)}},
+			"scope":             rschema.StringAttribute{Required: true, MarkdownDescription: "Global or one site or one node. Allowed here: `site`, `node`.", Validators: []validator.String{stringvalidator.RegexMatches(regexp.MustCompile(`^(site:[0-9a-f-]{36}|node:[0-9a-f-]{36})$`), "must be one of the scopes this kind allows: site, node"), stringvalidator.LengthAtLeast(1), stringvalidator.RegexMatches(regexp.MustCompile(`^(global|(site|node):[0-9a-f-]{36})$`), "must match ^(global|(site|node):[0-9a-f-]{36})$")}},
+			"secret_wo":         rschema.StringAttribute{Optional: true, WriteOnly: true, Sensitive: true, MarkdownDescription: "A secret outside the schema. Write-only: never stored in state (Terraform 1.11 or later). Testudo keeps it in the node's secret store; change `secret_wo_version` to send a new one."},
+			"secret_wo_version": rschema.Int64Attribute{Optional: true, MarkdownDescription: "Change this number to send a new `secret_wo` on update."},
+			"version":           rschema.Int64Attribute{Computed: true},
+			"timeouts":          timeouts.Attributes(ctx, timeouts.Opts{Create: true, Update: true, Delete: true}),
 		},
 	}
 }

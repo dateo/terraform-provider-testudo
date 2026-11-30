@@ -472,6 +472,24 @@
      }
     }
    }
+  },
+  "/api/v1/zones/{id}/getonly": {
+   "get": {
+    "responses": {
+     "200": {
+      "description": "ok"
+     }
+    }
+   }
+  },
+  "/api/v1/zones/{id}/secret": {
+   "put": {
+    "responses": {
+     "200": {
+      "description": "ok"
+     }
+    }
+   }
   }
  }
 }

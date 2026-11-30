@@ -27,11 +27,14 @@ type fakeAPI struct {
 	pending int64
 	// writes counts writes per method, to check that a step changed nothing.
 	writes map[string]int
+	// secrets are credentials' values, as the node's secret store holds
+	// them: never in the objects.
+	secrets map[string]string
 }
 
 func newFakeAPI(t *testing.T) (*fakeAPI, *httptest.Server) {
 	t.Helper()
-	f := &fakeAPI{t: t, objects: map[string]map[string]map[string]any{}, writes: map[string]int{}}
+	f := &fakeAPI{t: t, objects: map[string]map[string]map[string]any{}, writes: map[string]int{}, secrets: map[string]string{}}
 	srv := httptest.NewTLSServer(f)
 	t.Cleanup(srv.Close)
 	return f, srv
@@ -93,6 +96,10 @@ func (f *fakeAPI) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	if cid, ok := strings.CutPrefix(p, "credentials/"); ok && strings.HasSuffix(cid, "/value") && r.Method == http.MethodPut {
+		f.putValue(w, r, strings.TrimSuffix(cid, "/value"))
+		return
+	}
 	seg, id, hasID := strings.Cut(p, "/")
 	objs := f.objects[seg]
 	if objs == nil {
@@ -154,7 +161,10 @@ func (f *fakeAPI) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			// The value is write-only: Testudo keeps it in the secret
 			// store and the object only says that it is set.
 			if v, ok := in["value"].(string); ok && v != "" {
-				in["value_set"] = true
+				in["value_set"], in["set_at"] = true, time.Now().UTC().Format(time.RFC3339Nano)
+				if f.secrets != nil {
+					f.secrets[id] = v
+				}
 			}
 			delete(in, "value")
 		}
@@ -178,6 +188,14 @@ func (f *fakeAPI) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		}
 		var in map[string]any
 		_ = json.NewDecoder(r.Body).Decode(&in)
+		if _, ok := in["value"]; ok && seg == "credentials" {
+			// Testudo decodes an update strictly: the value is not a field.
+			problem(w, 400, "bad_request", `model: decode credential: json: unknown field "value"`)
+			return
+		}
+		if seg == "credentials" {
+			in["value_set"], in["set_at"] = cur["value_set"], cur["set_at"]
+		}
 		for _, f := range fakeSecretFields {
 			if in[f] == "********" {
 				in[f] = cur[f]
@@ -356,6 +374,34 @@ func (f *fakeAPI) stored(seg, name string) map[string]any {
 		}
 	}
 	return nil
+}
+
+// putValue is PUT /credentials/{id}/value: the value goes into the secret
+// store, the credential records that it is set, as one pending change.
+func (f *fakeAPI) putValue(w http.ResponseWriter, r *http.Request, id string) {
+	if f.pending != 0 {
+		problem(w, 423, "pending", "a change is waiting for confirmation")
+		return
+	}
+	cur, ok := f.objects["credentials"][id]
+	if !ok {
+		problem(w, 404, "not_found", "the credential does not exist")
+		return
+	}
+	var in struct {
+		Value string `json:"value"`
+	}
+	_ = json.NewDecoder(r.Body).Decode(&in)
+	if in.Value == "" {
+		problem(w, 422, "invalid", "a value is needed")
+		return
+	}
+	f.secrets[id] = in.Value
+	cur["value_set"], cur["set_at"] = true, time.Now().UTC().Format(time.RFC3339Nano)
+	cur["version"] = toInt(cur["version"]) + 1
+	f.commit(w)
+	f.writes["PUT value"]++
+	f.answer(w, 200, cur)
 }
 
 // addNode puts a cluster node into the fake's model, for objects scoped to

@@ -70,6 +70,7 @@ var accKinds = map[string]string{
 	"testudo_wg_tunnel":       "wg-tunnels",
 	"testudo_wg_peer":         "wg-peers",
 	"testudo_ipsec_tunnel":    "ipsec-tunnels",
+	"testudo_credential":      "credentials",
 }
 
 // accCheckDestroyed checks that every testudo resource of the last state is

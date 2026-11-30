@@ -5,4 +5,8 @@ kinds:
     computed: [pubkey]
   - kind: zone
     name: site_zone
+    write_only_value:
+      field: secret
+      set: "zones/{id}/secret"
+      description: A secret outside the schema.
     plural: site_zones

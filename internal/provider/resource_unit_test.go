@@ -417,3 +417,87 @@ resource "testudo_wg_peer" "p" {
 		},
 	})
 }
+
+// TestUnitCredentialValue: a credential's value is write-only. It goes into
+// the create body, never into state; an update without a new version leaves
+// it alone, and a new version sends it by PUT .../value (a confirmed
+// change of its own), since Testudo refuses it in an update body.
+func TestUnitCredentialValue(t *testing.T) {
+	api, srv := newFakeAPI(t)
+	cfg := func(desc, value string, version int) string {
+		return fakeProviderBlock(srv.URL) + fmt.Sprintf(`
+resource "testudo_credential" "psk" {
+  name             = "branch-psk"
+  type             = "psk"
+  description      = %q
+  value_wo         = %q
+  value_wo_version = %d
+}
+`, desc, value, version)
+	}
+	id := func() string {
+		api.mu.Lock()
+		defer api.mu.Unlock()
+		for id := range api.objects["credentials"] {
+			return id
+		}
+		return ""
+	}
+	resource.UnitTest(t, resource.TestCase{
+		ProtoV6ProviderFactories: testAccProtoV6ProviderFactories,
+		Steps: []resource.TestStep{
+			{
+				Config: cfg("first", "s3cret-one", 1),
+				Check: resource.ComposeAggregateTestCheckFunc(
+					resource.TestCheckResourceAttr("testudo_credential.psk", "value_set", "true"),
+					resource.TestCheckResourceAttr("testudo_credential.psk", "value_wo_version", "1"),
+					resource.TestCheckNoResourceAttr("testudo_credential.psk", "value_wo"),
+					accCheckNoSecretsInState("s3cret-one"),
+					func(*terraform.State) error {
+						if got := api.secrets[id()]; got != "s3cret-one" {
+							return fmt.Errorf("secret store holds %q", got)
+						}
+						return nil
+					},
+				),
+			},
+			{
+				// Only the description changes: no PUT of the value.
+				Config: cfg("second", "s3cret-one", 1),
+				Check: resource.ComposeAggregateTestCheckFunc(
+					resource.TestCheckResourceAttr("testudo_credential.psk", "description", "second"),
+					func(*terraform.State) error {
+						if n := api.writes["PUT value"]; n != 0 {
+							return fmt.Errorf("the value was sent %d times without a new version", n)
+						}
+						return nil
+					},
+				),
+			},
+			{
+				// A new version sends the new value.
+				Config: cfg("second", "s3cret-two", 2),
+				Check: resource.ComposeAggregateTestCheckFunc(
+					resource.TestCheckResourceAttr("testudo_credential.psk", "value_wo_version", "2"),
+					resource.TestCheckResourceAttrSet("testudo_credential.psk", "set_at"),
+					accCheckNoSecretsInState("s3cret-one", "s3cret-two"),
+					func(*terraform.State) error {
+						if api.writes["PUT value"] != 1 || api.secrets[id()] != "s3cret-two" {
+							return fmt.Errorf("PUT value %d times, secret store holds %q", api.writes["PUT value"], api.secrets[id()])
+						}
+						if api.pending != 0 {
+							return fmt.Errorf("change %d left pending", api.pending)
+						}
+						return nil
+					},
+				),
+			},
+			{
+				ResourceName:            "testudo_credential.psk",
+				ImportState:             true,
+				ImportStateVerify:       true,
+				ImportStateVerifyIgnore: []string{"timeouts", "value_wo_version"},
+			},
+		},
+	})
+}

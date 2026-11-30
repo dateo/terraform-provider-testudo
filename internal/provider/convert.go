@@ -83,6 +83,10 @@ func toAPI(attrs []*attrSpec, in apiInput) (map[string]any, error) {
 		if !a.sent() {
 			continue
 		}
+		if a.WriteOnly && a.SetPath != "" && update {
+			// Not part of the object on update: valuesToSet sends it by PUT.
+			continue
+		}
 		if a.WriteOnly {
 			v, ok, err := writeOnlyValue(a, config, plan, state, update)
 			if err != nil {
@@ -552,4 +556,42 @@ func apiFieldSteps(attrs []*attrSpec, field string) ([]fieldStep, bool) {
 type fieldStep struct {
 	name  string
 	index int
+}
+
+// valueToSet is a write-only value to send by PUT after an update.
+type valueToSet struct {
+	attr  *attrSpec
+	value string
+}
+
+// valuesToSet lists the write-only values with a SetPath whose version
+// changed between state and plan. A null value cannot be sent (Testudo
+// keeps the last one); it is reported with set false.
+func valuesToSet(attrs []*attrSpec, plan, config, state tftypes.Value) (out []valueToSet, cleared []string, err error) {
+	p, _ := objectAttrs(plan)
+	c, _ := objectAttrs(config)
+	st, _ := objectAttrs(state)
+	for _, a := range attrs {
+		if !a.WriteOnly || a.SetPath == "" || a.VersionAttr == "" {
+			continue
+		}
+		if p[a.VersionAttr].Equal(st[a.VersionAttr]) {
+			continue
+		}
+		v, ok := c[a.Name]
+		if !ok || v.IsNull() || !v.IsKnown() {
+			cleared = append(cleared, a.Name)
+			continue
+		}
+		var s string
+		if err := v.As(&s); err != nil {
+			return nil, nil, err
+		}
+		if s == "" {
+			cleared = append(cleared, a.Name)
+			continue
+		}
+		out = append(out, valueToSet{attr: a, value: s})
+	}
+	return out, cleared, nil
 }

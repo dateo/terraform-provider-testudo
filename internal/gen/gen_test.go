@@ -202,6 +202,14 @@ func TestMapping(t *testing.T) {
 	if s := attr(z.Attrs, "scope"); !s.Required || s.Default != "" {
 		t.Errorf("scope without global: %+v", s)
 	}
+	// write_only_value: <field>_wo (write-only, with the PUT path) and its
+	// version, though the field is not in the schema.
+	if wo := attr(z.Attrs, "secret_wo"); !wo.WriteOnly || !wo.Sensitive || wo.JSON != "secret" || wo.SetPath != "zones/{id}/secret" || wo.VersionAttr != "secret_wo_version" {
+		t.Errorf("secret_wo %+v", wo)
+	}
+	if v := attr(z.Attrs, "secret_wo_version"); !v.WOVersion || v.Type != TInt64 {
+		t.Errorf("secret_wo_version %+v", v)
+	}
 
 	wantConds := map[string]Condition{
 		"url":           {Kind: "requiredIf", Target: `path.MatchRoot("url")`, Other: "mode", Values: []string{"url"}},
@@ -308,6 +316,24 @@ func TestCreateKeysChecks(t *testing.T) {
 		"computed unknown": {KindConfig{Kind: "widget", CreateKeys: "widget-key", Computed: []string{"pubkey", "nope"}}, `computed lists "nope"`},
 	} {
 		kf := &KindsFile{Kinds: []KindConfig{tc.kc, {Kind: "zone"}}}
+		if _, err := Load("testdata/openapi.json", kf); err == nil || !strings.Contains(err.Error(), tc.want) {
+			t.Errorf("%s: err = %v, want %q", name, err, tc.want)
+		}
+	}
+}
+
+func TestWriteOnlyValueChecks(t *testing.T) {
+	for name, tc := range map[string]struct {
+		wv   WriteOnlyValue
+		want string
+	}{
+		"field in schema": {WriteOnlyValue{Field: "name", Set: "zones/{id}/secret"}, `"name" is in the schema`},
+		"no such path":    {WriteOnlyValue{Field: "secret", Set: "zones/{id}/nope"}, "no path /api/v1/zones/{id}/nope"},
+		"no PUT":          {WriteOnlyValue{Field: "secret", Set: "zones/{id}/getonly"}, "has no PUT"},
+		"incomplete":      {WriteOnlyValue{Field: "secret"}, "needs field and set"},
+	} {
+		wv := tc.wv
+		kf := &KindsFile{Kinds: []KindConfig{{Kind: "widget", Matches: []string{"sources"}, CreateKeys: "widget-key", Computed: []string{"pubkey"}}, {Kind: "zone", WriteOnlyValue: &wv}}}
 		if _, err := Load("testdata/openapi.json", kf); err == nil || !strings.Contains(err.Error(), tc.want) {
 			t.Errorf("%s: err = %v, want %q", name, err, tc.want)
 		}

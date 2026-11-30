@@ -38,3 +38,12 @@ kinds:
     computed: [public_key]
   - kind: wg_peer
   - kind: ipsec_tunnel
+  # Credentials hold secrets other objects use (an IPsec tunnel's
+  # pre-shared key, a RADIUS or LDAP secret). The value is not in the
+  # schema: it goes in the create body and later by PUT .../value, and is
+  # write-only in Terraform (never in state).
+  - kind: credential
+    write_only_value:
+      field: value
+      set: "credentials/{id}/value"
+      description: The secret the credential holds (a password, pre-shared key, token or client secret, as type says).

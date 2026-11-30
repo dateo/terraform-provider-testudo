@@ -461,3 +461,20 @@ func TestWriteConflictPassesThrough(t *testing.T) {
 		t.Fatalf("err %v", err)
 	}
 }
+
+func TestWritePutIsConfirmed(t *testing.T) {
+	t.Parallel()
+	f := &fakeTestudo{}
+	c := newWriteClient(t, f)
+	out, err := c.Write(context.Background(), Op{Type: OpPut, Kind: "credentials", ID: "c1", Path: "credentials/c1/value", Object: Object{"value": "x"}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !out.Confirmed || out.Version == 0 {
+		t.Errorf("outcome %+v", out)
+	}
+	want := []string{"PUT /api/v1/credentials/c1/value", "GET /api/v1/apply", "POST /api/v1/apply/confirm"}
+	if strings.Join(f.requests, "|") != strings.Join(want, "|") {
+		t.Errorf("requests %q", f.requests)
+	}
+}
