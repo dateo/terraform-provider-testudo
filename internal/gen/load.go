@@ -34,6 +34,12 @@ type KindConfig struct {
 	// Rename maps an API field (dotted for nested ones) to another
 	// Terraform attribute name, for names Terraform reserves.
 	Rename map[string]string `yaml:"rename,omitempty"`
+	// Matches lists array fields that Testudo sends as Match objects
+	// ({"ref"}, {"literal"}, "negate") although the schema describes them
+	// as arrays of reference strings (noahzmr/testudo#39). They become a
+	// list of {ref, literal, negate}. Remove an entry once the schema says
+	// so itself: the generator then refuses it.
+	Matches []string `yaml:"matches,omitempty"`
 }
 
 // LoadKinds reads kinds.yaml.
@@ -252,7 +258,10 @@ func Load(schemaPath string, kinds *KindsFile) ([]*Kind, error) {
 			return nil, fmt.Errorf("kind %s: %w", kc.Kind, err)
 		}
 		s := doc.Components.Schemas[schemaName]
-		b := &builder{kind: kc, schema: s, tfNames: tfNames}
+		b := &builder{kind: kc, schema: s, tfNames: tfNames, matches: map[string]bool{}, used: map[string]bool{}}
+		for _, m := range kc.Matches {
+			b.matches[m] = true
+		}
 		k := &Kind{
 			XKind:       kc.Kind,
 			Schema:      schemaName,
@@ -268,6 +277,11 @@ func Load(schemaPath string, kinds *KindsFile) ([]*Kind, error) {
 		k.Attrs, err = b.attrs(s, "", true, false, "path.MatchRoot")
 		if err != nil {
 			return nil, fmt.Errorf("kind %s (%s): %w", kc.Kind, schemaName, err)
+		}
+		for _, m := range kc.Matches {
+			if !b.used[m] {
+				return nil, fmt.Errorf("kind %s: matches lists %q, which is not an array field of %s", kc.Kind, m, schemaName)
+			}
 		}
 		k.Conditions = b.conditions
 		out = append(out, k)
@@ -304,6 +318,21 @@ type builder struct {
 	schema     *schemaNode
 	tfNames    map[string]string
 	conditions []Condition
+	// matches are the fields kinds.yaml lists under matches; used records
+	// which of them the schema had.
+	matches, used map[string]bool
+}
+
+// matchAttrs are the attributes of one Match entry.
+func (b *builder) matchAttrs(items *schemaNode) []*Attr {
+	ref := &Attr{Name: "ref", JSON: "ref", Type: TString, Optional: true,
+		Description: "The object the entry names. " + b.refText(items.XRef)}
+	ref.Validators = stringValidators(&schemaNode{Pattern: items.Pattern})
+	literal := &Attr{Name: "literal", JSON: "literal", Type: TString, Optional: true,
+		Description: "A value typed in instead of an object: an address or a network in CIDR form, or for services a port or a port range such as `8000-8100`."}
+	negate := &Attr{Name: "negate", JSON: "negate", Type: TBool, Optional: true,
+		Description: "Matches everything but this entry. Services cannot be negated."}
+	return []*Attr{literal, negate, ref}
 }
 
 // reservedNames are attribute names Terraform does not allow at the root.
@@ -453,6 +482,16 @@ func (b *builder) attr(p *schemaNode, jsonName, name, where string, top, readOnl
 		}
 		if err := checkKeys(p.Items, where+"[]"); err != nil {
 			return nil, err
+		}
+		if b.matches[where] {
+			if p.Items.typeName() != "string" || p.Items.XRef == "" {
+				return nil, fmt.Errorf("%s: listed under matches in kinds.yaml, but the schema no longer describes it as references (items: %v); remove it from matches", where, p.Items.Type)
+			}
+			b.used[where] = true
+			a.Type = TListObject
+			a.Attrs = b.matchAttrs(p.Items)
+			a.Description += " Each entry names an object (`ref`) or a value typed in (`literal`); `negate` matches everything but the entry."
+			break
 		}
 		switch p.Items.typeName() {
 		case "object":

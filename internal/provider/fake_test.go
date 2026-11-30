@@ -40,6 +40,14 @@ func newFakeAPI(t *testing.T) (*fakeAPI, *httptest.Server) {
 // alwaysSent are fields the real server sends even when empty.
 var alwaysSent = map[string]bool{"id": true, "name": true, "scope": true, "version": true, "created_at": true, "updated_at": true}
 
+// fakeKinds are the model kinds of the path segments, as Testudo names them
+// in used_by.
+var fakeKinds = map[string]string{"zones": "zone", "aliases": "alias", "filter-rules": "filter_rule"}
+
+// fakeMatchFields are model.Match lists: Testudo reads a plain string as a
+// reference and always answers with objects ({"ref": ...}).
+var fakeMatchFields = []string{"from_addresses", "to_addresses", "services"}
+
 // fakeRefFields are reference fields, for in_use on delete.
 var fakeRefFields = []string{"from_zones", "to_zones", "members", "from_addresses", "to_addresses"}
 
@@ -109,6 +117,21 @@ func (f *fakeAPI) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			problem(w, 422, "invalid", "id missing")
 			return
 		}
+		// Testudo's alias rules (model.Alias.Rules): an fqdn entry must
+		// be a DNS name with a dot, reported per entry.
+		if seg == "aliases" && in["type"] == "fqdn" {
+			entries, _ := in["entries"].([]any)
+			for i, e := range entries {
+				if s, _ := e.(string); !strings.Contains(s, ".") {
+					b, _ := json.Marshal(map[string]any{"error": "invalid", "message": "invalid alias", "fields": []any{map[string]any{
+						"field": fmt.Sprintf("entries[%d]", i), "rule": "alias_fqdn", "value": s,
+						"message": s + " is not valid: expected a DNS name such as phone.example.org for a fqdn list"}}})
+					w.WriteHeader(422)
+					_, _ = w.Write(b)
+					return
+				}
+			}
+		}
 		if in["name"] == "invalid" {
 			b, _ := json.Marshal(map[string]any{"error": "invalid", "message": "invalid", "fields": []any{map[string]any{"field": "name", "rule": "objname", "message": "is not allowed"}}})
 			w.WriteHeader(422)
@@ -163,8 +186,17 @@ func (f *fakeAPI) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
-// store drops zero values, as the server's omitempty does.
+// store drops zero values, as the server's omitempty does, and turns Match
+// entries into the object form.
 func (f *fakeAPI) store(in map[string]any) map[string]any {
+	for _, field := range fakeMatchFields {
+		entries, _ := in[field].([]any)
+		for i, e := range entries {
+			if s, ok := e.(string); ok {
+				entries[i] = map[string]any{"ref": s}
+			}
+		}
+	}
 	out := map[string]any{}
 	for k, v := range in {
 		if alwaysSent[k] || !isZero(v) {
@@ -200,8 +232,11 @@ func (f *fakeAPI) usedBy(id string) []map[string]any {
 			for _, field := range fakeRefFields {
 				refs, _ := o[field].([]any)
 				for _, ref := range refs {
+					if m, ok := ref.(map[string]any); ok {
+						ref = m["ref"]
+					}
 					if ref == id {
-						out = append(out, map[string]any{"kind": seg, "id": oid, "name": o["name"], "field": field})
+						out = append(out, map[string]any{"kind": fakeKinds[seg], "id": oid, "name": o["name"], "field": field})
 					}
 				}
 			}

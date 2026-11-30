@@ -16,10 +16,57 @@ Every change is applied in Testudo right away and confirmed by the provider (com
 ## Example Usage
 
 ```terraform
-resource "testudo_filter_rule" "example" {
+# Let the admins in the LAN open TCP connections into the DMZ, and log
+# them. References point at other objects by id, so Terraform creates the
+# zones and the alias first and deletes the rule before them.
+resource "testudo_filter_rule" "admins_to_dmz" {
+  name           = "admins-to-dmz"
+  action         = "accept"
+  protocol       = "tcp"
+  from_zones     = [testudo_zone.lan.id]
+  from_addresses = [{ ref = testudo_alias.admins.id }]
+  to_zones       = [testudo_zone.dmz.id]
+  states         = ["new"]
+  log            = true
+  sequence       = 100
+  ticket         = "CHG-1234"
+}
+
+# Addresses can also be typed in, and negated: everything in 10.20.0.0/16
+# except the printers' network may reach the DMZ.
+resource "testudo_filter_rule" "office_to_dmz" {
+  name     = "office-to-dmz"
   action   = "accept"
-  name     = "example"
   protocol = "any"
+  from_addresses = [
+    { literal = "10.20.0.0/16" },
+    { literal = "10.20.99.0/24", negate = true },
+  ]
+  to_zones = [testudo_zone.dmz.id]
+  sequence = 105
+}
+
+# Traffic to the firewall itself: the zone this-firewall.
+resource "testudo_filter_rule" "lan_dns" {
+  name       = "lan-dns-to-firewall"
+  action     = "accept"
+  protocol   = "udp"
+  from_zones = [testudo_zone.lan.id]
+  to_zones   = ["this-firewall"]
+  sequence   = 110
+}
+
+# Drop what comes from the blocked countries, before everything else.
+resource "testudo_filter_rule" "block_countries" {
+  name           = "block-countries"
+  action         = "drop"
+  protocol       = "any"
+  from_addresses = [{ ref = testudo_alias.blocked_countries.id }]
+  sequence       = 10
+
+  timeouts = {
+    create = "20m"
+  }
 }
 ```
 
@@ -37,7 +84,7 @@ resource "testudo_filter_rule" "example" {
 - `description` (String) Free text for people: what the object is for. Empty says nothing.
 - `enabled` (Boolean) A disabled rule is kept but not rendered into the firewall.
 - `ends_at` (String) EndsAt makes the rule temporary (ADR O7): it stops matching at this time and stays in the model, marked Ended, until it is deleted or extended.
-- `from_addresses` (Set of String) Hosts and groups and lists or typed addresses and networks; empty is any. Ids of `testudo_alias`, `testudo_host` or `testudo_host_group` objects.
+- `from_addresses` (Attributes List) Hosts and groups and lists or typed addresses and networks; empty is any. Each entry names an object (`ref`) or a value typed in (`literal`); `negate` matches everything but the entry. (see [below for nested schema](#nestedatt--from_addresses))
 - `from_identities` (Set of String) Only traffic Testudo can tie to one of these; traffic without a known user does not match. Ids of `testudo_user`, `testudo_group` or `testudo_wg_peer` objects.
 - `from_interfaces` (Set of String) Narrow the zones they belong to: traffic arriving on these interfaces. Ids of `testudo_interface` or `testudo_wg_tunnel` objects.
 - `from_locations` (Attributes) Countries regions and autonomous systems of the source address. (see [below for nested schema](#nestedatt--from_locations))
@@ -49,13 +96,13 @@ resource "testudo_filter_rule" "example" {
 - `rate_limit` (String) For example 10/second.
 - `scope` (String) Global or one site or one node. Defaults to `global`. Allowed here: `global`, `site`, `node`.
 - `sequence` (Number) Rules are evaluated from low to high.
-- `services` (Set of String) Services and service groups or typed ports and ranges such as 8000-8100 with the rule's protocol. Ids of `testudo_service`, `testudo_service_group` or `testudo_alias` objects.
+- `services` (Attributes List) Services and service groups or typed ports and ranges such as 8000-8100 with the rule's protocol. Each entry names an object (`ref`) or a value typed in (`literal`); `negate` matches everything but the entry. (see [below for nested schema](#nestedatt--services))
 - `states` (List of String) The connection states matched; empty matches every state.
 - `syn_proxy` (Boolean) The firewall completes the TCP handshake itself and connects to the server only for clients that complete it: against floods from spoofed addresses; for accept rules over tcp with destination addresses and ports; while a rule uses it the kernel no longer picks up TCP connections it did not see begin.
 - `tags` (List of String) What the rule is for such as pci or backup; the rule table filters by them.
 - `ticket` (String) The change request or ticket the rule answers.
 - `timeouts` (Attributes) (see [below for nested schema](#nestedatt--timeouts))
-- `to_addresses` (Set of String) Hosts and groups and lists or typed addresses and networks; empty is any. Ids of `testudo_alias`, `testudo_host` or `testudo_host_group` objects.
+- `to_addresses` (Attributes List) Hosts and groups and lists or typed addresses and networks; empty is any. Each entry names an object (`ref`) or a value typed in (`literal`); `negate` matches everything but the entry. (see [below for nested schema](#nestedatt--to_addresses))
 - `to_interfaces` (Set of String) Narrow the zones they belong to: traffic leaving on these interfaces. Ids of `testudo_interface` or `testudo_wg_tunnel` objects.
 - `to_locations` (Attributes) Countries regions and autonomous systems of the destination address. (see [below for nested schema](#nestedatt--to_locations))
 - `to_zones` (Set of String) Empty is any zone; This firewall for traffic addressed to the firewall. The id of a `testudo_zone`.
@@ -71,6 +118,16 @@ resource "testudo_filter_rule" "example" {
 - `updated_at` (String) When the object last changed; set by the server.
 - `updated_by` (String) The person or process that last changed the object; set by the server.
 - `version` (Number) Counts the object's changes; a write must name the version it read (If-Match).
+
+<a id="nestedatt--from_addresses"></a>
+### Nested Schema for `from_addresses`
+
+Optional:
+
+- `literal` (String) A value typed in instead of an object: an address or a network in CIDR form, or for services a port or a port range such as `8000-8100`.
+- `negate` (Boolean) Matches everything but this entry. Services cannot be negated.
+- `ref` (String) The object the entry names. Ids of `testudo_alias`, `testudo_host` or `testudo_host_group` objects.
+
 
 <a id="nestedatt--from_locations"></a>
 ### Nested Schema for `from_locations`
@@ -93,6 +150,16 @@ Required:
 - `values` (String) The fields replaced there and their values, by JSON name. A JSON object; use `jsonencode()`.
 
 
+<a id="nestedatt--services"></a>
+### Nested Schema for `services`
+
+Optional:
+
+- `literal` (String) A value typed in instead of an object: an address or a network in CIDR form, or for services a port or a port range such as `8000-8100`.
+- `negate` (Boolean) Matches everything but this entry. Services cannot be negated.
+- `ref` (String) The object the entry names. Ids of `testudo_service`, `testudo_service_group` or `testudo_alias` objects.
+
+
 <a id="nestedatt--timeouts"></a>
 ### Nested Schema for `timeouts`
 
@@ -101,6 +168,16 @@ Optional:
 - `create` (String) A string that can be [parsed as a duration](https://pkg.go.dev/time#ParseDuration) consisting of numbers and unit suffixes, such as "30s" or "2h45m". Valid time units are "s" (seconds), "m" (minutes), "h" (hours).
 - `delete` (String) A string that can be [parsed as a duration](https://pkg.go.dev/time#ParseDuration) consisting of numbers and unit suffixes, such as "30s" or "2h45m". Valid time units are "s" (seconds), "m" (minutes), "h" (hours). Setting a timeout for a Delete operation is only applicable if changes are saved into state before the destroy operation occurs.
 - `update` (String) A string that can be [parsed as a duration](https://pkg.go.dev/time#ParseDuration) consisting of numbers and unit suffixes, such as "30s" or "2h45m". Valid time units are "s" (seconds), "m" (minutes), "h" (hours).
+
+
+<a id="nestedatt--to_addresses"></a>
+### Nested Schema for `to_addresses`
+
+Optional:
+
+- `literal` (String) A value typed in instead of an object: an address or a network in CIDR form, or for services a port or a port range such as `8000-8100`.
+- `negate` (Boolean) Matches everything but this entry. Services cannot be negated.
+- `ref` (String) The object the entry names. Ids of `testudo_alias`, `testudo_host` or `testudo_host_group` objects.
 
 
 <a id="nestedatt--to_locations"></a>

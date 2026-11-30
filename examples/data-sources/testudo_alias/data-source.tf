@@ -1,3 +1,3 @@
-data "testudo_alias" "example" {
-  name = "example"
+data "testudo_alias" "admins" {
+  name = "admins"
 }

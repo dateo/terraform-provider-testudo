@@ -255,7 +255,7 @@ func EmitKind(k *Kind) ([]byte, error) {
 	e.p("\t\tMarkdownDescription: %q,\n", fmt.Sprintf("Lists %s objects, optionally filtered with `q`.", k.Label))
 	e.p("\t\tAttributes: map[string]dschema.Attribute{\n")
 	e.p("\"q\": dschema.StringAttribute{Optional: true, MarkdownDescription: %q},\n",
-		"Filter in the console's query syntax, such as `name:web*` or `scope:global`. Empty lists every object the token may see.")
+		"Filter in the console's query syntax: `field:value` matches when the field contains the value (any case), `a,b` is either, `-field:value` excludes, and text without a field searches every field. For example `name:web -action:drop`. Empty lists every object the token may see.")
 	e.p("\"items\": dschema.ListNestedAttribute{Computed: true, MarkdownDescription: %q, NestedObject: dschema.NestedAttributeObject{Attributes: map[string]dschema.Attribute{\n",
 		"The matching objects.")
 	for _, a := range dataAttrs {

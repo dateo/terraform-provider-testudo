@@ -13,8 +13,9 @@ Lists alias objects, optionally filtered with `q`.
 ## Example Usage
 
 ```terraform
-data "testudo_aliases" "all" {
-  q = "scope:global"
+# The aliases whose name contains "geo".
+data "testudo_aliases" "geo" {
+  q = "name:geo"
 }
 ```
 
@@ -23,7 +24,7 @@ data "testudo_aliases" "all" {
 
 ### Optional
 
-- `q` (String) Filter in the console's query syntax, such as `name:web*` or `scope:global`. Empty lists every object the token may see.
+- `q` (String) Filter in the console's query syntax: `field:value` matches when the field contains the value (any case), `a,b` is either, `-field:value` excludes, and text without a field searches every field. For example `name:web -action:drop`. Empty lists every object the token may see.
 
 ### Read-Only
 

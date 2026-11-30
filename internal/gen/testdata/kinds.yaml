@@ -1,5 +1,6 @@
 kinds:
   - kind: widget
+    matches: [sources]
   - kind: zone
     name: site_zone
     plural: site_zones

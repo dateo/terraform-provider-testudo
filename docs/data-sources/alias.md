@@ -13,8 +13,8 @@ Looks up one Testudo alias by `id` or `name`.
 ## Example Usage
 
 ```terraform
-data "testudo_alias" "example" {
-  name = "example"
+data "testudo_alias" "admins" {
+  name = "admins"
 }
 ```
 

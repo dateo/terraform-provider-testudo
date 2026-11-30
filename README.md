@@ -17,7 +17,7 @@ provider "testudo" {
 }
 ```
 
-> Status: in development. No resources are available yet; see [#1](https://github.com/dateo/terraform-provider-testudo/issues/1) for the plan towards v0.1.0.
+> Status: in development towards v0.1.0 ([#1](https://github.com/dateo/terraform-provider-testudo/issues/1)). Resources: `testudo_zone`, `testudo_alias`, `testudo_filter_rule`, each with a data source by id or name and a list data source. Every change is applied and confirmed one at a time; see the [commit-confirm guide](docs/guides/commit-confirm.md).
 
 ## Requirements
 

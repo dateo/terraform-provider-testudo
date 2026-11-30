@@ -1,3 +1,4 @@
-data "testudo_filter_rules" "all" {
-  q = "scope:global"
+# The rules that drop traffic.
+data "testudo_filter_rules" "drops" {
+  q = "action:drop"
 }
