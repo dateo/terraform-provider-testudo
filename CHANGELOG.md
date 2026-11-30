@@ -9,6 +9,7 @@ All notable changes to this provider are documented here. The format follows
 ### Added
 
 - Firewall and NAT kinds: resources `testudo_host`, `testudo_host_group`, `testudo_service`, `testudo_service_group`, `testudo_geo_region`, `testudo_nat_rule` and `testudo_firewall_policy`, each with a data source by `id` or `name` and a list data source. Filter rules can now name hosts, host groups, services and service groups that Terraform manages.
+- Network kinds: resources `testudo_interface`, `testudo_vlan`, `testudo_bond`, `testudo_bridge`, `testudo_vrf`, `testudo_gateway`, `testudo_route` and `testudo_policy_route`, each with a data source by `id` or `name` and a list data source. Routes and policy routes need `gateway` or `gateway_group`, not both, which `terraform validate` already checks.
 
 ## 0.1.0 (2026-11-30)
 

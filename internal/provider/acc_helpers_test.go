@@ -59,6 +59,14 @@ var accKinds = map[string]string{
 	"testudo_host_group":      "host-groups",
 	"testudo_geo_region":      "geo-regions",
 	"testudo_firewall_policy": "firewall-policies",
+	"testudo_interface":       "interfaces",
+	"testudo_vlan":            "vlans",
+	"testudo_bond":            "bonds",
+	"testudo_bridge":          "bridges",
+	"testudo_route":           "routes",
+	"testudo_policy_route":    "policy-routes",
+	"testudo_vrf":             "vrfs",
+	"testudo_gateway":         "gateways",
 }
 
 // accCheckDestroyed checks that every testudo resource of the last state is
