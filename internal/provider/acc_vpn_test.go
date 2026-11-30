@@ -11,8 +11,6 @@ import (
 
 	"github.com/hashicorp/terraform-plugin-testing/helper/resource"
 	"github.com/hashicorp/terraform-plugin-testing/terraform"
-
-	"github.com/dateo/terraform-provider-testudo/internal/client"
 )
 
 // Acceptance tests for group 3 of #9: WireGuard and IPsec. Testudo's
@@ -101,25 +99,28 @@ resource "testudo_wg_peer" "p" {
 }
 
 // TestAccIPsecTunnel: a tunnel authenticated by a pre-shared key in a
-// credential. The credential is made through the API before the test, as
-// an operator would in the console, so the key is in Testudo only.
+// testudo_credential. The key is write-only: it goes to Testudo's secret
+// store and never into state.
 func TestAccIPsecTunnel(t *testing.T) {
-	node := accForeignNode(t) // first: it skips without TF_ACC or on a cluster before anything is made
-	credID := accCreate(t, "credentials", client.Object{
-		"name": accName("psk"), "type": "psk", "scope": "global", "value": "tfacc-" + accName("secret"),
-	})
-	t.Cleanup(func() { accDelete(t, "credentials", credID) })
-
-	dev, name := accDevice("ip"), accName("ipsec")
+	node := accForeignNode(t) // first: it skips without TF_ACC or on a cluster
+	dev, name, cred := accDevice("ip"), accName("ipsec"), accName("psk")
+	psk := "tfacc-" + accName("key")
 	ifID := 1000 + rand.IntN(60000) //nolint:gosec // a test id, not a secret
 	cfg := func(remote string) string {
 		return accConfig(fmt.Sprintf(`
+resource "testudo_credential" "psk" {
+  name             = %[7]q
+  type             = "psk"
+  value_wo         = %[8]q
+  value_wo_version = 1
+}
+
 resource "testudo_ipsec_tunnel" "t" {
   name            = %[1]q
   device          = %[2]q
   scope           = %[3]q
   interface_id    = %[4]d
-  credential      = %[5]q
+  credential      = testudo_credential.psk.id
   remote_address  = %[6]q
   remote_networks = ["10.80.0.0/16"]
   local_networks  = ["10.20.0.0/16"]
@@ -129,19 +130,92 @@ resource "testudo_ipsec_tunnel" "t" {
   dpd_delay       = "30s"
   enabled         = true
 }
-`, name, dev, node, ifID, credID, remote))
+`, name, dev, node, ifID, "", remote, cred, psk))
 	}
-	resource.Test(t, accLifecycle(t,
+	tc := accLifecycle(t,
 		cfg("203.0.113.10"),
 		cfg("203.0.113.20"),
 		[]string{"testudo_ipsec_tunnel.t"},
 		resource.ComposeAggregateTestCheckFunc(
-			resource.TestCheckResourceAttr("testudo_ipsec_tunnel.t", "credential", credID),
-			accCheckNoSecretsInState(),
+			resource.TestCheckResourceAttrPair("testudo_ipsec_tunnel.t", "credential", "testudo_credential.psk", "id"),
+			resource.TestCheckResourceAttr("testudo_credential.psk", "value_set", "true"),
+			accCheckNoSecretsInState(psk),
 		),
 		resource.ComposeAggregateTestCheckFunc(
 			resource.TestCheckResourceAttr("testudo_ipsec_tunnel.t", "remote_address", "203.0.113.20"),
-			accCheckNoSecretsInState(),
+			accCheckNoSecretsInState(psk),
 		),
-	))
+	)
+	resource.Test(t, tc)
+}
+
+// TestAccCredential: a credential's value is write-only. Testudo reports
+// that it holds one (value_set), the state never has it, and a new
+// value_wo_version replaces it.
+func TestAccCredential(t *testing.T) {
+	name := accName("cred")
+	first, second := "tfacc-"+accName("v1"), "tfacc-"+accName("v2")
+	cfg := func(value string, version int, desc string) string {
+		return accConfig(fmt.Sprintf(`
+resource "testudo_credential" "c" {
+  name             = %q
+  type             = "basic"
+  username         = "svc-terraform"
+  description      = %q
+  value_wo         = %q
+  value_wo_version = %d
+}
+`, name, desc, value, version))
+	}
+	var setAt string
+	resource.Test(t, resource.TestCase{
+		PreCheck:                 func() { testAccPreCheck(t) },
+		ProtoV6ProviderFactories: testAccProtoV6ProviderFactories,
+		CheckDestroy:             accCheckDestroyed(t),
+		Steps: []resource.TestStep{
+			{
+				Config: cfg(first, 1, "first"),
+				Check: resource.ComposeAggregateTestCheckFunc(
+					resource.TestCheckResourceAttr("testudo_credential.c", "value_set", "true"),
+					resource.TestCheckNoResourceAttr("testudo_credential.c", "value_wo"),
+					resource.TestCheckResourceAttrWith("testudo_credential.c", "set_at", func(v string) error { setAt = v; return nil }),
+					accCheckNoSecretsInState(first),
+					accCheckNothingPending(t),
+				),
+			},
+			{
+				ResourceName:            "testudo_credential.c",
+				ImportState:             true,
+				ImportStateVerify:       true,
+				ImportStateVerifyIgnore: []string{"timeouts", "value_wo_version"},
+			},
+			{
+				// Without a new version only the description changes.
+				Config: cfg(first, 1, "second"),
+				Check: resource.ComposeAggregateTestCheckFunc(
+					resource.TestCheckResourceAttr("testudo_credential.c", "description", "second"),
+					resource.TestCheckResourceAttrWith("testudo_credential.c", "set_at", func(v string) error {
+						if v != setAt {
+							return fmt.Errorf("the value was set again (set_at %s, was %s)", v, setAt)
+						}
+						return nil
+					}),
+				),
+			},
+			{
+				// A new version sends the new value.
+				Config: cfg(second, 2, "second"),
+				Check: resource.ComposeAggregateTestCheckFunc(
+					resource.TestCheckResourceAttrWith("testudo_credential.c", "set_at", func(v string) error {
+						if v == setAt {
+							return fmt.Errorf("set_at did not change: the value was not replaced")
+						}
+						return nil
+					}),
+					accCheckNoSecretsInState(first, second),
+					accCheckNothingPending(t),
+				),
+			},
+		},
+	})
 }

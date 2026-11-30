@@ -8,7 +8,9 @@ import (
 	"errors"
 	"fmt"
 	"math/big"
+	"net/url"
 	"strconv"
+	"strings"
 	"time"
 
 	"github.com/google/uuid"
@@ -175,6 +177,28 @@ func (r *objectResource) Update(ctx context.Context, req resource.UpdateRequest,
 	if err != nil {
 		resp.Diagnostics.Append(apiDiagnostics("update", r.what(stringOf(obj["name"])), err, r.fieldPath)...)
 		return
+	}
+	// A write-only value outside the schema (a credential's value) whose
+	// version changed goes by its own PUT, confirmed like every write.
+	sets, cleared, err := valuesToSet(r.kind.Attrs, req.Plan.Raw, req.Config.Raw, req.State.Raw)
+	if err != nil {
+		resp.Diagnostics.AddError("Building the request failed", err.Error())
+		return
+	}
+	for _, name := range cleared {
+		resp.Diagnostics.AddAttributeWarning(path.Root(name), "The value was not changed",
+			"The version changed but the value is empty. Testudo cannot clear it and keeps the one it holds; set a new value to replace it.")
+	}
+	for _, sv := range sets {
+		p := strings.ReplaceAll(sv.attr.SetPath, "{id}", url.PathEscape(id))
+		o, err := r.client.Write(ctx, client.Op{Type: client.OpPut, Kind: r.kind.Path, ID: id, Path: p, Object: client.Object{sv.attr.JSON: sv.value}})
+		if err != nil {
+			resp.Diagnostics.Append(apiDiagnostics("set "+sv.attr.Name+" of", r.what(stringOf(obj["name"])), err, nil)...)
+			// The object itself was updated: keep that in state.
+			resp.Diagnostics.Append(r.setState(ctx, &resp.State, resp.Private, out.Object, out.Version, req.Plan.Raw)...)
+			return
+		}
+		out = o
 	}
 	resp.Diagnostics.Append(r.setState(ctx, &resp.State, resp.Private, out.Object, out.Version, req.Plan.Raw)...)
 }

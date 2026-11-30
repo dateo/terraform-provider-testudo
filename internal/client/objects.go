@@ -136,6 +136,18 @@ func (o *Objects) Delete(ctx context.Context, id string, ifMatch Version) (Write
 	return writeResult(resp.header), nil
 }
 
+// put sends obj to a sub-resource (path below /api/v1) that answers with
+// the object it changed, such as credentials/<id>/value.
+func (c *Client) put(ctx context.Context, path string, obj Object) (Object, Version, WriteResult, error) {
+	p := "/" + strings.Trim(path, "/")
+	resp, err := c.do(ctx, request{method: http.MethodPut, path: p, body: obj})
+	if err != nil {
+		return nil, 0, WriteResult{}, err
+	}
+	out, v, err := decodeObject(p, resp)
+	return out, v, writeResult(resp.header), err
+}
+
 func decodeObject(path string, resp *response) (Object, Version, error) {
 	var out Object
 	if err := decodeJSON(resp.body, &out); err != nil {

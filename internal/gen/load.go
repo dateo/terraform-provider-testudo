@@ -8,6 +8,7 @@ package gen
 
 import (
 	"encoding/json"
+	"errors"
 	"fmt"
 	"os"
 	"regexp"
@@ -49,6 +50,21 @@ type KindConfig struct {
 	// Computed lists top-level fields that CreateKeys supplies instead of
 	// the user. They are read back into state.
 	Computed []string `yaml:"computed,omitempty"`
+	// WriteOnlyValue is a secret the API takes but that is not in the
+	// schema: a credential's value. It becomes <field>_wo (write-only,
+	// never in state) and <field>_wo_version.
+	WriteOnlyValue *WriteOnlyValue `yaml:"write_only_value,omitempty"`
+}
+
+// WriteOnlyValue says how a secret outside the schema travels.
+type WriteOnlyValue struct {
+	// Field is its name in a create body ("value").
+	Field string `yaml:"field"`
+	// Set is the API path below /api/v1 that takes a new value on update,
+	// with {id} for the object's id; the update body never carries it.
+	Set string `yaml:"set"`
+	// Description is the attribute's documentation.
+	Description string `yaml:"description"`
 }
 
 // LoadKinds reads kinds.yaml.
@@ -219,7 +235,10 @@ type Attr struct {
 	WriteOnly   bool
 	VersionAttr string
 	WOVersion   bool
-	DateTime    bool
+	// SetPath: the write-only value is sent in a create body and, on
+	// update, by a PUT to this path ({id} for the object's id).
+	SetPath  string
+	DateTime bool
 	// UseStateForUnknown: the value never changes once set.
 	UseStateForUnknown bool
 	// Default is a Go expression for the attribute's Default.
@@ -307,6 +326,14 @@ func Load(schemaPath string, kinds *KindsFile) ([]*Kind, error) {
 			}
 		}
 		k.Hidden = b.hidden
+		if wv := kc.WriteOnlyValue; wv != nil {
+			attrs, err := writeOnlyValueAttrs(&doc, s, wv)
+			if err != nil {
+				return nil, fmt.Errorf("kind %s: write_only_value: %w", kc.Kind, err)
+			}
+			k.Attrs = append(k.Attrs, attrs...)
+			sort.SliceStable(k.Attrs, func(i, j int) bool { return k.Attrs[i].Name < k.Attrs[j].Name })
+		}
 		if kc.CreateKeys != "" {
 			if err := checkCreateKeys(&doc, kc, k); err != nil {
 				return nil, fmt.Errorf("kind %s: %w", kc.Kind, err)
@@ -319,6 +346,30 @@ func Load(schemaPath string, kinds *KindsFile) ([]*Kind, error) {
 		out = append(out, k)
 	}
 	return out, nil
+}
+
+// writeOnlyValueAttrs makes <field>_wo and <field>_wo_version for a secret
+// the API takes outside the schema.
+func writeOnlyValueAttrs(doc *openAPI, s *schemaNode, wv *WriteOnlyValue) ([]*Attr, error) {
+	if wv.Field == "" || wv.Set == "" {
+		return nil, errors.New("needs field and set")
+	}
+	if _, ok := s.Properties[wv.Field]; ok {
+		return nil, fmt.Errorf("%q is in the schema; describe it there instead", wv.Field)
+	}
+	ops, ok := doc.Paths["/api/v1/"+strings.Trim(wv.Set, "/")]
+	if !ok {
+		return nil, fmt.Errorf("set: no path /api/v1/%s", wv.Set)
+	}
+	if _, ok := ops["put"]; !ok {
+		return nil, fmt.Errorf("set: /api/v1/%s has no PUT", wv.Set)
+	}
+	ver := &Attr{Name: wv.Field + "_wo_version", JSON: wv.Field, Type: TInt64, Optional: true, WOVersion: true,
+		Description: fmt.Sprintf("Change this number to send a new `%s_wo` on update.", wv.Field)}
+	a := &Attr{Name: wv.Field + "_wo", JSON: wv.Field, Type: TString, Optional: true, WriteOnly: true, Sensitive: true,
+		VersionAttr: ver.Name, SetPath: strings.Trim(wv.Set, "/"),
+		Description: strings.TrimSpace(wv.Description + fmt.Sprintf(" Write-only: never stored in state (Terraform 1.11 or later). Testudo keeps it in the node's secret store; change `%s` to send a new one.", ver.Name))}
+	return []*Attr{a, ver}, nil
 }
 
 // checkCreateKeys checks that kinds.yaml's create_keys names a POST path

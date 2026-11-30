@@ -19,6 +19,9 @@ const (
 	OpCreate OpType = iota + 1
 	OpUpdate
 	OpDelete
+	// OpPut sends Object to Path, a sub-resource such as
+	// credentials/<id>/value, and answers with the object it changed.
+	OpPut
 )
 
 func (t OpType) String() string {
@@ -29,6 +32,8 @@ func (t OpType) String() string {
 		return "update"
 	case OpDelete:
 		return "delete"
+	case OpPut:
+		return "put"
 	}
 	return fmt.Sprintf("OpType(%d)", int(t))
 }
@@ -44,6 +49,8 @@ type Op struct {
 	Object Object
 	// IfMatch is the version an update or delete is based on.
 	IfMatch Version
+	// Path is the API path below /api/v1 that an OpPut goes to.
+	Path string
 }
 
 // WriteOutcome is what Write did.
@@ -158,6 +165,8 @@ func (c *Client) send(ctx context.Context, op Op) (*WriteOutcome, WriteResult, e
 		out.Object, out.Version, wr, err = objs.Update(ctx, op.ID, op.Object, op.IfMatch)
 	case OpDelete:
 		wr, err = objs.Delete(ctx, op.ID, op.IfMatch)
+	case OpPut:
+		out.Object, out.Version, wr, err = c.put(ctx, op.Path, op.Object)
 	default:
 		err = fmt.Errorf("unknown write %v", op.Type)
 	}
