@@ -39,6 +39,19 @@ provider "testudo" {
 
 `make docs` needs a `terraform` binary on the `PATH`.
 
+### Acceptance tests
+
+`scripts/testenv.sh` runs a Testudo for the acceptance tests in a container with its own network namespace. It builds Testudo at the commit in `api/SOURCE` and creates an API token over Testudo's control socket. It needs Docker (or Podman with `DOCKER=podman`) and Go.
+
+```sh
+TESTUDO_SRC=../../noahzmr/testudo scripts/testenv.sh up   # or TESTUDO_REPO=git@github.com:noahzmr/testudo.git
+eval "$(scripts/testenv.sh env)"                           # TESTUDO_ENDPOINT, TESTUDO_TOKEN, TESTUDO_INSECURE=1
+make testacc
+scripts/testenv.sh down
+```
+
+`up` always starts from an empty model, so running it again resets the target. In GitHub Actions, the `testacc` job reads `noahzmr/testudo` with the `TESTUDO_REPO_TOKEN` secret, a token with read access to that repository.
+
 ### The API schema
 
 `api/openapi.json` is a copy of Testudo's `internal/model/schema/openapi.json`; `api/SOURCE` records the Testudo commit it came from. Update it with
