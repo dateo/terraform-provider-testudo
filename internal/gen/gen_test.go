@@ -163,6 +163,11 @@ func TestMapping(t *testing.T) {
 		{"backends", func(a *Attr) bool {
 			return a.Type == TListObject && attr(a.Attrs, "address").Required && attr(a.Attrs, "weight").Default == "int64default.StaticInt64(1)"
 		}},
+		{"sources", func(a *Attr) bool {
+			return a.Type == TListObject && has(a.Validators, "listvalidator.SizeAtMost(64)") &&
+				attr(a.Attrs, "ref").Optional && attr(a.Attrs, "literal").Type == TString && attr(a.Attrs, "negate").Type == TBool &&
+				strings.Contains(attr(a.Attrs, "ref").Description, "`testudo_widget` or `testudo_site_zone`")
+		}},
 		{"overrides", func(a *Attr) bool {
 			v := attr(a.Attrs, "values")
 			s := attr(a.Attrs, "scope")
@@ -255,6 +260,22 @@ func TestRejectsUnknownConstructs(t *testing.T) {
 				t.Fatalf("err = %v, want %q", err, tc.want)
 			}
 		})
+	}
+}
+
+// TestMatchesOverride checks that a matches entry must name a reference
+// array, so it cannot outlive the schema fix it stands in for.
+func TestMatchesOverride(t *testing.T) {
+	for name, tc := range map[string]struct {
+		field, want string
+	}{
+		"schema fixed":  {"overrides", "remove it from matches"},
+		"unknown field": {"nope", `matches lists "nope"`},
+	} {
+		kf := &KindsFile{Kinds: []KindConfig{{Kind: "widget", Matches: []string{tc.field}}, {Kind: "zone"}}}
+		if _, err := Load("testdata/openapi.json", kf); err == nil || !strings.Contains(err.Error(), tc.want) {
+			t.Errorf("%s: err = %v, want %q", name, err, tc.want)
+		}
 	}
 }
 

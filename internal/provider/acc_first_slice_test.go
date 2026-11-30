@@ -142,8 +142,9 @@ resource "testudo_filter_rule" "r" {
   action         = %q
   protocol       = "tcp"
   from_zones     = [testudo_zone.lan.id]
-  from_addresses = [testudo_alias.users.id]
+  from_addresses = [{ ref = testudo_alias.users.id }]
   to_zones       = [testudo_zone.dmz.id]
+  to_addresses   = [{ literal = "192.0.2.0/24" }, { literal = "192.0.2.7", negate = true }]
   states         = ["new"]
   log            = %t
   ticket         = "CHG-1"
@@ -160,7 +161,9 @@ resource "testudo_filter_rule" "r" {
 				Check: resource.ComposeAggregateTestCheckFunc(
 					resource.TestCheckResourceAttrPair("testudo_filter_rule.r", "from_zones.0", "testudo_zone.lan", "id"),
 					resource.TestCheckResourceAttrPair("testudo_filter_rule.r", "to_zones.0", "testudo_zone.dmz", "id"),
-					resource.TestCheckResourceAttrPair("testudo_filter_rule.r", "from_addresses.0", "testudo_alias.users", "id"),
+					resource.TestCheckResourceAttrPair("testudo_filter_rule.r", "from_addresses.0.ref", "testudo_alias.users", "id"),
+					resource.TestCheckResourceAttr("testudo_filter_rule.r", "to_addresses.0.literal", "192.0.2.0/24"),
+					resource.TestCheckResourceAttr("testudo_filter_rule.r", "to_addresses.1.negate", "true"),
 					resource.TestCheckResourceAttr("testudo_filter_rule.r", "log", "true"),
 					resource.TestCheckResourceAttr("testudo_filter_rule.r", "states.0", "new"),
 					accCheckNothingPending(t),

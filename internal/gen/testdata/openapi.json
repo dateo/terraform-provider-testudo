@@ -210,6 +210,16 @@
       "type": "string",
       "x-rule": "scope"
      },
+     "sources": {
+      "items": {
+       "format": "uuid",
+       "type": "string",
+       "x-ref": "widget|zone"
+      },
+      "maxItems": 64,
+      "title": "Sources",
+      "type": "array"
+     },
      "starts_at": {
       "format": "date-time",
       "title": "Starts",

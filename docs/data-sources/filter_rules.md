@@ -41,7 +41,7 @@ Read-Only:
 - `description` (String) Free text for people: what the object is for. Empty says nothing.
 - `enabled` (Boolean) A disabled rule is kept but not rendered into the firewall.
 - `ends_at` (String) EndsAt makes the rule temporary (ADR O7): it stops matching at this time and stays in the model, marked Ended, until it is deleted or extended.
-- `from_addresses` (Set of String) Hosts and groups and lists or typed addresses and networks; empty is any. Ids of `testudo_alias`, `testudo_host` or `testudo_host_group` objects.
+- `from_addresses` (Attributes List) Hosts and groups and lists or typed addresses and networks; empty is any. Each entry names an object (`ref`) or a value typed in (`literal`); `negate` matches everything but the entry. (see [below for nested schema](#nestedatt--items--from_addresses))
 - `from_identities` (Set of String) Only traffic Testudo can tie to one of these; traffic without a known user does not match. Ids of `testudo_user`, `testudo_group` or `testudo_wg_peer` objects.
 - `from_interfaces` (Set of String) Narrow the zones they belong to: traffic arriving on these interfaces. Ids of `testudo_interface` or `testudo_wg_tunnel` objects.
 - `from_locations` (Attributes) Countries regions and autonomous systems of the source address. (see [below for nested schema](#nestedatt--items--from_locations))
@@ -58,12 +58,12 @@ Read-Only:
 - `rate_limit` (String) For example 10/second.
 - `scope` (String) Global or one site or one node. Defaults to `global`. Allowed here: `global`, `site`, `node`.
 - `sequence` (Number) Rules are evaluated from low to high.
-- `services` (Set of String) Services and service groups or typed ports and ranges such as 8000-8100 with the rule's protocol. Ids of `testudo_service`, `testudo_service_group` or `testudo_alias` objects.
+- `services` (Attributes List) Services and service groups or typed ports and ranges such as 8000-8100 with the rule's protocol. Each entry names an object (`ref`) or a value typed in (`literal`); `negate` matches everything but the entry. (see [below for nested schema](#nestedatt--items--services))
 - `states` (List of String) The connection states matched; empty matches every state.
 - `syn_proxy` (Boolean) The firewall completes the TCP handshake itself and connects to the server only for clients that complete it: against floods from spoofed addresses; for accept rules over tcp with destination addresses and ports; while a rule uses it the kernel no longer picks up TCP connections it did not see begin.
 - `tags` (List of String) What the rule is for such as pci or backup; the rule table filters by them.
 - `ticket` (String) The change request or ticket the rule answers.
-- `to_addresses` (Set of String) Hosts and groups and lists or typed addresses and networks; empty is any. Ids of `testudo_alias`, `testudo_host` or `testudo_host_group` objects.
+- `to_addresses` (Attributes List) Hosts and groups and lists or typed addresses and networks; empty is any. Each entry names an object (`ref`) or a value typed in (`literal`); `negate` matches everything but the entry. (see [below for nested schema](#nestedatt--items--to_addresses))
 - `to_interfaces` (Set of String) Narrow the zones they belong to: traffic leaving on these interfaces. Ids of `testudo_interface` or `testudo_wg_tunnel` objects.
 - `to_locations` (Attributes) Countries regions and autonomous systems of the destination address. (see [below for nested schema](#nestedatt--items--to_locations))
 - `to_zones` (Set of String) Empty is any zone; This firewall for traffic addressed to the firewall. The id of a `testudo_zone`.
@@ -71,6 +71,16 @@ Read-Only:
 - `updated_at` (String) When the object last changed; set by the server.
 - `updated_by` (String) The person or process that last changed the object; set by the server.
 - `version` (Number) Counts the object's changes; a write must name the version it read (If-Match).
+
+<a id="nestedatt--items--from_addresses"></a>
+### Nested Schema for `items.from_addresses`
+
+Read-Only:
+
+- `literal` (String) A value typed in instead of an object: an address or a network in CIDR form, or for services a port or a port range such as `8000-8100`.
+- `negate` (Boolean) Matches everything but this entry. Services cannot be negated.
+- `ref` (String) The object the entry names. Ids of `testudo_alias`, `testudo_host` or `testudo_host_group` objects.
+
 
 <a id="nestedatt--items--from_locations"></a>
 ### Nested Schema for `items.from_locations`
@@ -100,6 +110,26 @@ Read-Only:
 
 - `scope` (String) The site or node where the values apply.
 - `values` (String) The fields replaced there and their values, by JSON name. A JSON object; use `jsonencode()`.
+
+
+<a id="nestedatt--items--services"></a>
+### Nested Schema for `items.services`
+
+Read-Only:
+
+- `literal` (String) A value typed in instead of an object: an address or a network in CIDR form, or for services a port or a port range such as `8000-8100`.
+- `negate` (Boolean) Matches everything but this entry. Services cannot be negated.
+- `ref` (String) The object the entry names. Ids of `testudo_service`, `testudo_service_group` or `testudo_alias` objects.
+
+
+<a id="nestedatt--items--to_addresses"></a>
+### Nested Schema for `items.to_addresses`
+
+Read-Only:
+
+- `literal` (String) A value typed in instead of an object: an address or a network in CIDR form, or for services a port or a port range such as `8000-8100`.
+- `negate` (Boolean) Matches everything but this entry. Services cannot be negated.
+- `ref` (String) The object the entry names. Ids of `testudo_alias`, `testudo_host` or `testudo_host_group` objects.
 
 
 <a id="nestedatt--items--to_locations"></a>
