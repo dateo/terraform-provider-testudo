@@ -17,12 +17,13 @@ Every change is applied in Testudo right away and confirmed by the provider (com
 
 ```terraform
 # No SSH from the guests, whatever port it runs on. source and destination
-# are lists of { ref, literal, negate }, like a filter rule's addresses.
+# name hosts, host groups or aliases; source_nets and destination_nets take
+# networks.
 resource "testudo_app_rule" "guests_no_ssh" {
   name         = "guests-no-ssh"
   action       = "drop"
   applications = ["ssh"]
-  source       = [{ literal = "10.30.0.0/16" }]
+  source_nets  = ["10.30.0.0/16"]
   enabled      = true
 }
 ```
@@ -39,14 +40,14 @@ resource "testudo_app_rule" "guests_no_ssh" {
 
 - `applications` (List of String) Empty is any application the server names are seen in.
 - `description` (String) Free text for people: what the object is for. Empty says nothing.
-- `destination` (Attributes List) Aliases of addresses: hosts and networks and URL tables and intel and users; empty is any. Each entry names an object (`ref`) or a value typed in (`literal`); `negate` matches everything but the entry. (see [below for nested schema](#nestedatt--destination))
+- `destination` (Set of String) Aliases of addresses: hosts and networks and URL tables and intel and users; empty is any. Ids of `testudo_alias`, `testudo_host` or `testudo_host_group` objects.
 - `destination_nets` (List of String) Destination addresses and networks the rule is limited to; empty matches any.
 - `enabled` (Boolean) A disabled rule is kept but not applied.
 - `labels` (Map of String) Key and value pairs for grouping and filtering objects; Testudo itself reads none of them.
 - `overrides` (Attributes List) Values that replace the object's own fields at one site or node; empty means the same everywhere. (see [below for nested schema](#nestedatt--overrides))
 - `scope` (String) Global or one site or one node. Defaults to `global`. Allowed here: `global`, `site`, `node`.
 - `server_names` (List of String) Example.com matches it and its subdomains; *.example.com only the subdomains; looked for in TLS and QUIC server names and HTTP hosts.
-- `source` (Attributes List) Aliases of addresses: hosts and networks and URL tables and intel and users; empty is any. Each entry names an object (`ref`) or a value typed in (`literal`); `negate` matches everything but the entry. (see [below for nested schema](#nestedatt--source))
+- `source` (Set of String) Aliases of addresses: hosts and networks and URL tables and intel and users; empty is any. Ids of `testudo_alias`, `testudo_host` or `testudo_host_group` objects.
 - `source_nets` (List of String) Source addresses and networks the rule is limited to; empty matches any.
 - `timeouts` (Attributes) (see [below for nested schema](#nestedatt--timeouts))
 
@@ -60,16 +61,6 @@ resource "testudo_app_rule" "guests_no_ssh" {
 - `updated_by` (String) The person or process that last changed the object; set by the server.
 - `version` (Number) Counts the object's changes; a write must name the version it read (If-Match).
 
-<a id="nestedatt--destination"></a>
-### Nested Schema for `destination`
-
-Optional:
-
-- `literal` (String) A value typed in instead of an object: an address or a network in CIDR form, or for services a port or a port range such as `8000-8100`.
-- `negate` (Boolean) Matches everything but this entry. Services cannot be negated.
-- `ref` (String) The object the entry names. Ids of `testudo_alias`, `testudo_host` or `testudo_host_group` objects.
-
-
 <a id="nestedatt--overrides"></a>
 ### Nested Schema for `overrides`
 
@@ -77,16 +68,6 @@ Required:
 
 - `scope` (String) The site or node where the values apply.
 - `values` (String) The fields replaced there and their values, by JSON name. A JSON object; use `jsonencode()`.
-
-
-<a id="nestedatt--source"></a>
-### Nested Schema for `source`
-
-Optional:
-
-- `literal` (String) A value typed in instead of an object: an address or a network in CIDR form, or for services a port or a port range such as `8000-8100`.
-- `negate` (Boolean) Matches everything but this entry. Services cannot be negated.
-- `ref` (String) The object the entry names. Ids of `testudo_alias`, `testudo_host` or `testudo_host_group` objects.
 
 
 <a id="nestedatt--timeouts"></a>

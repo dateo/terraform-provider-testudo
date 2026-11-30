@@ -48,7 +48,7 @@ var fakeKinds = map[string]string{"zones": "zone", "aliases": "alias", "filter-r
 
 // fakeMatchFields are model.Match lists: Testudo reads a plain string as a
 // reference and always answers with objects ({"ref": ...}).
-var fakeMatchFields = []string{"from_addresses", "to_addresses", "services", "source", "destination"}
+var fakeMatchFields = []string{"from_addresses", "to_addresses", "services"}
 
 // fakeSecretFields are secrets Testudo holds: it answers with the mask, keeps
 // the stored value when an update sends the mask, and clears it when an

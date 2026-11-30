@@ -10,6 +10,7 @@ import (
 	"github.com/hashicorp/terraform-plugin-framework-timeouts/resource/timeouts"
 	"github.com/hashicorp/terraform-plugin-framework-validators/listvalidator"
 	"github.com/hashicorp/terraform-plugin-framework-validators/mapvalidator"
+	"github.com/hashicorp/terraform-plugin-framework-validators/setvalidator"
 	"github.com/hashicorp/terraform-plugin-framework-validators/stringvalidator"
 	"github.com/hashicorp/terraform-plugin-framework/datasource"
 	dschema "github.com/hashicorp/terraform-plugin-framework/datasource/schema"
@@ -34,11 +35,7 @@ var appRuleKind = &kindSpec{
 		{Name: "created_at", JSON: "created_at", Type: tString, ReadOnly: true, DateTime: true},
 		{Name: "created_by", JSON: "created_by", Type: tString, ReadOnly: true},
 		{Name: "description", JSON: "description", Type: tString},
-		{Name: "destination", JSON: "destination", Type: tListObject, Attrs: []*attrSpec{
-			{Name: "literal", JSON: "literal", Type: tString},
-			{Name: "negate", JSON: "negate", Type: tBool},
-			{Name: "ref", JSON: "ref", Type: tString},
-		}},
+		{Name: "destination", JSON: "destination", Type: tSet, Elem: tString},
 		{Name: "destination_nets", JSON: "destination_nets", Type: tList, Elem: tString},
 		{Name: "enabled", JSON: "enabled", Type: tBool},
 		{Name: "id", JSON: "id", Type: tString, ReadOnly: true},
@@ -54,11 +51,7 @@ var appRuleKind = &kindSpec{
 		}},
 		{Name: "scope", JSON: "scope", Type: tString, Computed: true},
 		{Name: "server_names", JSON: "server_names", Type: tList, Elem: tString},
-		{Name: "source", JSON: "source", Type: tListObject, Attrs: []*attrSpec{
-			{Name: "literal", JSON: "literal", Type: tString},
-			{Name: "negate", JSON: "negate", Type: tBool},
-			{Name: "ref", JSON: "ref", Type: tString},
-		}},
+		{Name: "source", JSON: "source", Type: tSet, Elem: tString},
 		{Name: "source_nets", JSON: "source_nets", Type: tList, Elem: tString},
 		{Name: "updated_at", JSON: "updated_at", Type: tString, ReadOnly: true, DateTime: true},
 		{Name: "updated_by", JSON: "updated_by", Type: tString, ReadOnly: true},
@@ -82,16 +75,12 @@ func appRuleResourceSchema(ctx context.Context) rschema.Schema {
 	return rschema.Schema{
 		MarkdownDescription: "Manages a Testudo app rule (`/api/v1/app-rules`).\n\nEvery change is applied in Testudo right away and confirmed by the provider (commit-confirm); see the commit-confirm guide. Import by id.",
 		Attributes: map[string]rschema.Attribute{
-			"action":       rschema.StringAttribute{Required: true, MarkdownDescription: "Accept wins over drop and the connection skips the other IPS rules. One of `accept`, `drop`.", Validators: []validator.String{stringvalidator.OneOf("accept", "drop")}},
-			"applications": rschema.ListAttribute{Optional: true, MarkdownDescription: "Empty is any application the server names are seen in.", ElementType: types.StringType, Validators: []validator.List{listvalidator.SizeAtMost(32), listvalidator.ValueStringsAre(stringvalidator.OneOf("http", "http2", "tls", "quic", "ssh", "dns", "ftp", "tftp", "smtp", "imap", "smb", "dcerpc", "nfs", "ntp", "ike", "krb5", "dhcp", "snmp", "sip", "rfb", "rdp", "telnet", "mqtt", "bittorrent-dht"))}},
-			"created_at":   rschema.StringAttribute{Computed: true, MarkdownDescription: "When the object was created; set by the server.", PlanModifiers: []planmodifier.String{stringplanmodifier.UseStateForUnknown()}},
-			"created_by":   rschema.StringAttribute{Computed: true, MarkdownDescription: "The person or process that created the object; set by the server.", PlanModifiers: []planmodifier.String{stringplanmodifier.UseStateForUnknown()}},
-			"description":  rschema.StringAttribute{Optional: true, MarkdownDescription: "Free text for people: what the object is for. Empty says nothing.", Validators: []validator.String{stringvalidator.LengthAtMost(512)}},
-			"destination": rschema.ListNestedAttribute{Optional: true, MarkdownDescription: "Aliases of addresses: hosts and networks and URL tables and intel and users; empty is any. Each entry names an object (`ref`) or a value typed in (`literal`); `negate` matches everything but the entry.", NestedObject: rschema.NestedAttributeObject{Attributes: map[string]rschema.Attribute{
-				"literal": rschema.StringAttribute{Optional: true, MarkdownDescription: "A value typed in instead of an object: an address or a network in CIDR form, or for services a port or a port range such as `8000-8100`."},
-				"negate":  rschema.BoolAttribute{Optional: true, MarkdownDescription: "Matches everything but this entry. Services cannot be negated."},
-				"ref":     rschema.StringAttribute{Optional: true, MarkdownDescription: "The object the entry names. Ids of `testudo_alias`, `testudo_host` or `testudo_host_group` objects."},
-			}}, Validators: []validator.List{listvalidator.SizeAtMost(64)}},
+			"action":           rschema.StringAttribute{Required: true, MarkdownDescription: "Accept wins over drop and the connection skips the other IPS rules. One of `accept`, `drop`.", Validators: []validator.String{stringvalidator.OneOf("accept", "drop")}},
+			"applications":     rschema.ListAttribute{Optional: true, MarkdownDescription: "Empty is any application the server names are seen in.", ElementType: types.StringType, Validators: []validator.List{listvalidator.SizeAtMost(32), listvalidator.ValueStringsAre(stringvalidator.OneOf("http", "http2", "tls", "quic", "ssh", "dns", "ftp", "tftp", "smtp", "imap", "smb", "dcerpc", "nfs", "ntp", "ike", "krb5", "dhcp", "snmp", "sip", "rfb", "rdp", "telnet", "mqtt", "bittorrent-dht"))}},
+			"created_at":       rschema.StringAttribute{Computed: true, MarkdownDescription: "When the object was created; set by the server.", PlanModifiers: []planmodifier.String{stringplanmodifier.UseStateForUnknown()}},
+			"created_by":       rschema.StringAttribute{Computed: true, MarkdownDescription: "The person or process that created the object; set by the server.", PlanModifiers: []planmodifier.String{stringplanmodifier.UseStateForUnknown()}},
+			"description":      rschema.StringAttribute{Optional: true, MarkdownDescription: "Free text for people: what the object is for. Empty says nothing.", Validators: []validator.String{stringvalidator.LengthAtMost(512)}},
+			"destination":      rschema.SetAttribute{Optional: true, MarkdownDescription: "Aliases of addresses: hosts and networks and URL tables and intel and users; empty is any. Ids of `testudo_alias`, `testudo_host` or `testudo_host_group` objects.", ElementType: types.StringType, Validators: []validator.Set{setvalidator.SizeAtMost(64)}},
 			"destination_nets": rschema.ListAttribute{Optional: true, MarkdownDescription: "Destination addresses and networks the rule is limited to; empty matches any.", ElementType: types.StringType, Validators: []validator.List{listvalidator.SizeAtMost(64)}},
 			"enabled":          rschema.BoolAttribute{Optional: true, MarkdownDescription: "A disabled rule is kept but not applied."},
 			"id":               rschema.StringAttribute{Computed: true, MarkdownDescription: "The object's identifier (a UUID), stable for its whole life; references and kernel rules name it.", PlanModifiers: []planmodifier.String{stringplanmodifier.UseStateForUnknown()}},
@@ -107,16 +96,12 @@ func appRuleResourceSchema(ctx context.Context) rschema.Schema {
 			}}},
 			"scope":        rschema.StringAttribute{Optional: true, Computed: true, MarkdownDescription: "Global or one site or one node. Defaults to `global`. Allowed here: `global`, `site`, `node`.", Validators: []validator.String{stringvalidator.RegexMatches(regexp.MustCompile(`^(global|site:[0-9a-f-]{36}|node:[0-9a-f-]{36})$`), "must be one of the scopes this kind allows: global, site, node"), stringvalidator.LengthAtLeast(1), stringvalidator.RegexMatches(regexp.MustCompile(`^(global|(site|node):[0-9a-f-]{36})$`), "must match ^(global|(site|node):[0-9a-f-]{36})$")}, Default: stringdefault.StaticString("global")},
 			"server_names": rschema.ListAttribute{Optional: true, MarkdownDescription: "Example.com matches it and its subdomains; *.example.com only the subdomains; looked for in TLS and QUIC server names and HTTP hosts.", ElementType: types.StringType, Validators: []validator.List{listvalidator.SizeAtMost(256)}},
-			"source": rschema.ListNestedAttribute{Optional: true, MarkdownDescription: "Aliases of addresses: hosts and networks and URL tables and intel and users; empty is any. Each entry names an object (`ref`) or a value typed in (`literal`); `negate` matches everything but the entry.", NestedObject: rschema.NestedAttributeObject{Attributes: map[string]rschema.Attribute{
-				"literal": rschema.StringAttribute{Optional: true, MarkdownDescription: "A value typed in instead of an object: an address or a network in CIDR form, or for services a port or a port range such as `8000-8100`."},
-				"negate":  rschema.BoolAttribute{Optional: true, MarkdownDescription: "Matches everything but this entry. Services cannot be negated."},
-				"ref":     rschema.StringAttribute{Optional: true, MarkdownDescription: "The object the entry names. Ids of `testudo_alias`, `testudo_host` or `testudo_host_group` objects."},
-			}}, Validators: []validator.List{listvalidator.SizeAtMost(64)}},
-			"source_nets": rschema.ListAttribute{Optional: true, MarkdownDescription: "Source addresses and networks the rule is limited to; empty matches any.", ElementType: types.StringType, Validators: []validator.List{listvalidator.SizeAtMost(64)}},
-			"updated_at":  rschema.StringAttribute{Computed: true, MarkdownDescription: "When the object last changed; set by the server."},
-			"updated_by":  rschema.StringAttribute{Computed: true, MarkdownDescription: "The person or process that last changed the object; set by the server."},
-			"version":     rschema.Int64Attribute{Computed: true, MarkdownDescription: "Counts the object's changes; a write must name the version it read (If-Match)."},
-			"timeouts":    timeouts.Attributes(ctx, timeouts.Opts{Create: true, Update: true, Delete: true}),
+			"source":       rschema.SetAttribute{Optional: true, MarkdownDescription: "Aliases of addresses: hosts and networks and URL tables and intel and users; empty is any. Ids of `testudo_alias`, `testudo_host` or `testudo_host_group` objects.", ElementType: types.StringType, Validators: []validator.Set{setvalidator.SizeAtMost(64)}},
+			"source_nets":  rschema.ListAttribute{Optional: true, MarkdownDescription: "Source addresses and networks the rule is limited to; empty matches any.", ElementType: types.StringType, Validators: []validator.List{listvalidator.SizeAtMost(64)}},
+			"updated_at":   rschema.StringAttribute{Computed: true, MarkdownDescription: "When the object last changed; set by the server."},
+			"updated_by":   rschema.StringAttribute{Computed: true, MarkdownDescription: "The person or process that last changed the object; set by the server."},
+			"version":      rschema.Int64Attribute{Computed: true, MarkdownDescription: "Counts the object's changes; a write must name the version it read (If-Match)."},
+			"timeouts":     timeouts.Attributes(ctx, timeouts.Opts{Create: true, Update: true, Delete: true}),
 		},
 	}
 }
@@ -129,16 +114,12 @@ func appRuleDataSourceSchema(_ context.Context) dschema.Schema {
 	return dschema.Schema{
 		MarkdownDescription: "Looks up one Testudo app rule by `id` or `name`.",
 		Attributes: map[string]dschema.Attribute{
-			"action":       dschema.StringAttribute{Computed: true, MarkdownDescription: "Accept wins over drop and the connection skips the other IPS rules. One of `accept`, `drop`."},
-			"applications": dschema.ListAttribute{Computed: true, MarkdownDescription: "Empty is any application the server names are seen in.", ElementType: types.StringType},
-			"created_at":   dschema.StringAttribute{Computed: true, MarkdownDescription: "When the object was created; set by the server."},
-			"created_by":   dschema.StringAttribute{Computed: true, MarkdownDescription: "The person or process that created the object; set by the server."},
-			"description":  dschema.StringAttribute{Computed: true, MarkdownDescription: "Free text for people: what the object is for. Empty says nothing."},
-			"destination": dschema.ListNestedAttribute{Computed: true, MarkdownDescription: "Aliases of addresses: hosts and networks and URL tables and intel and users; empty is any. Each entry names an object (`ref`) or a value typed in (`literal`); `negate` matches everything but the entry.", NestedObject: dschema.NestedAttributeObject{Attributes: map[string]dschema.Attribute{
-				"literal": dschema.StringAttribute{Computed: true, MarkdownDescription: "A value typed in instead of an object: an address or a network in CIDR form, or for services a port or a port range such as `8000-8100`."},
-				"negate":  dschema.BoolAttribute{Computed: true, MarkdownDescription: "Matches everything but this entry. Services cannot be negated."},
-				"ref":     dschema.StringAttribute{Computed: true, MarkdownDescription: "The object the entry names. Ids of `testudo_alias`, `testudo_host` or `testudo_host_group` objects."},
-			}}},
+			"action":           dschema.StringAttribute{Computed: true, MarkdownDescription: "Accept wins over drop and the connection skips the other IPS rules. One of `accept`, `drop`."},
+			"applications":     dschema.ListAttribute{Computed: true, MarkdownDescription: "Empty is any application the server names are seen in.", ElementType: types.StringType},
+			"created_at":       dschema.StringAttribute{Computed: true, MarkdownDescription: "When the object was created; set by the server."},
+			"created_by":       dschema.StringAttribute{Computed: true, MarkdownDescription: "The person or process that created the object; set by the server."},
+			"description":      dschema.StringAttribute{Computed: true, MarkdownDescription: "Free text for people: what the object is for. Empty says nothing."},
+			"destination":      dschema.SetAttribute{Computed: true, MarkdownDescription: "Aliases of addresses: hosts and networks and URL tables and intel and users; empty is any. Ids of `testudo_alias`, `testudo_host` or `testudo_host_group` objects.", ElementType: types.StringType},
 			"destination_nets": dschema.ListAttribute{Computed: true, MarkdownDescription: "Destination addresses and networks the rule is limited to; empty matches any.", ElementType: types.StringType},
 			"enabled":          dschema.BoolAttribute{Computed: true, MarkdownDescription: "A disabled rule is kept but not applied."},
 			"id":               dschema.StringAttribute{Optional: true, Computed: true, MarkdownDescription: "The object's identifier (a UUID), stable for its whole life; references and kernel rules name it."},
@@ -154,15 +135,11 @@ func appRuleDataSourceSchema(_ context.Context) dschema.Schema {
 			}}},
 			"scope":        dschema.StringAttribute{Computed: true, MarkdownDescription: "Global or one site or one node. Defaults to `global`. Allowed here: `global`, `site`, `node`."},
 			"server_names": dschema.ListAttribute{Computed: true, MarkdownDescription: "Example.com matches it and its subdomains; *.example.com only the subdomains; looked for in TLS and QUIC server names and HTTP hosts.", ElementType: types.StringType},
-			"source": dschema.ListNestedAttribute{Computed: true, MarkdownDescription: "Aliases of addresses: hosts and networks and URL tables and intel and users; empty is any. Each entry names an object (`ref`) or a value typed in (`literal`); `negate` matches everything but the entry.", NestedObject: dschema.NestedAttributeObject{Attributes: map[string]dschema.Attribute{
-				"literal": dschema.StringAttribute{Computed: true, MarkdownDescription: "A value typed in instead of an object: an address or a network in CIDR form, or for services a port or a port range such as `8000-8100`."},
-				"negate":  dschema.BoolAttribute{Computed: true, MarkdownDescription: "Matches everything but this entry. Services cannot be negated."},
-				"ref":     dschema.StringAttribute{Computed: true, MarkdownDescription: "The object the entry names. Ids of `testudo_alias`, `testudo_host` or `testudo_host_group` objects."},
-			}}},
-			"source_nets": dschema.ListAttribute{Computed: true, MarkdownDescription: "Source addresses and networks the rule is limited to; empty matches any.", ElementType: types.StringType},
-			"updated_at":  dschema.StringAttribute{Computed: true, MarkdownDescription: "When the object last changed; set by the server."},
-			"updated_by":  dschema.StringAttribute{Computed: true, MarkdownDescription: "The person or process that last changed the object; set by the server."},
-			"version":     dschema.Int64Attribute{Computed: true, MarkdownDescription: "Counts the object's changes; a write must name the version it read (If-Match)."},
+			"source":       dschema.SetAttribute{Computed: true, MarkdownDescription: "Aliases of addresses: hosts and networks and URL tables and intel and users; empty is any. Ids of `testudo_alias`, `testudo_host` or `testudo_host_group` objects.", ElementType: types.StringType},
+			"source_nets":  dschema.ListAttribute{Computed: true, MarkdownDescription: "Source addresses and networks the rule is limited to; empty matches any.", ElementType: types.StringType},
+			"updated_at":   dschema.StringAttribute{Computed: true, MarkdownDescription: "When the object last changed; set by the server."},
+			"updated_by":   dschema.StringAttribute{Computed: true, MarkdownDescription: "The person or process that last changed the object; set by the server."},
+			"version":      dschema.Int64Attribute{Computed: true, MarkdownDescription: "Counts the object's changes; a write must name the version it read (If-Match)."},
 		},
 	}
 }
@@ -173,16 +150,12 @@ func appRulesDataSourceSchema(_ context.Context) dschema.Schema {
 		Attributes: map[string]dschema.Attribute{
 			"q": dschema.StringAttribute{Optional: true, MarkdownDescription: "Filter in the console's query syntax: `field:value` matches when the field contains the value (any case), `a,b` is either, `-field:value` excludes, and text without a field searches every field. For example `name:web -action:drop`. Empty lists every object the token may see."},
 			"items": dschema.ListNestedAttribute{Computed: true, MarkdownDescription: "The matching objects.", NestedObject: dschema.NestedAttributeObject{Attributes: map[string]dschema.Attribute{
-				"action":       dschema.StringAttribute{Computed: true, MarkdownDescription: "Accept wins over drop and the connection skips the other IPS rules. One of `accept`, `drop`."},
-				"applications": dschema.ListAttribute{Computed: true, MarkdownDescription: "Empty is any application the server names are seen in.", ElementType: types.StringType},
-				"created_at":   dschema.StringAttribute{Computed: true, MarkdownDescription: "When the object was created; set by the server."},
-				"created_by":   dschema.StringAttribute{Computed: true, MarkdownDescription: "The person or process that created the object; set by the server."},
-				"description":  dschema.StringAttribute{Computed: true, MarkdownDescription: "Free text for people: what the object is for. Empty says nothing."},
-				"destination": dschema.ListNestedAttribute{Computed: true, MarkdownDescription: "Aliases of addresses: hosts and networks and URL tables and intel and users; empty is any. Each entry names an object (`ref`) or a value typed in (`literal`); `negate` matches everything but the entry.", NestedObject: dschema.NestedAttributeObject{Attributes: map[string]dschema.Attribute{
-					"literal": dschema.StringAttribute{Computed: true, MarkdownDescription: "A value typed in instead of an object: an address or a network in CIDR form, or for services a port or a port range such as `8000-8100`."},
-					"negate":  dschema.BoolAttribute{Computed: true, MarkdownDescription: "Matches everything but this entry. Services cannot be negated."},
-					"ref":     dschema.StringAttribute{Computed: true, MarkdownDescription: "The object the entry names. Ids of `testudo_alias`, `testudo_host` or `testudo_host_group` objects."},
-				}}},
+				"action":           dschema.StringAttribute{Computed: true, MarkdownDescription: "Accept wins over drop and the connection skips the other IPS rules. One of `accept`, `drop`."},
+				"applications":     dschema.ListAttribute{Computed: true, MarkdownDescription: "Empty is any application the server names are seen in.", ElementType: types.StringType},
+				"created_at":       dschema.StringAttribute{Computed: true, MarkdownDescription: "When the object was created; set by the server."},
+				"created_by":       dschema.StringAttribute{Computed: true, MarkdownDescription: "The person or process that created the object; set by the server."},
+				"description":      dschema.StringAttribute{Computed: true, MarkdownDescription: "Free text for people: what the object is for. Empty says nothing."},
+				"destination":      dschema.SetAttribute{Computed: true, MarkdownDescription: "Aliases of addresses: hosts and networks and URL tables and intel and users; empty is any. Ids of `testudo_alias`, `testudo_host` or `testudo_host_group` objects.", ElementType: types.StringType},
 				"destination_nets": dschema.ListAttribute{Computed: true, MarkdownDescription: "Destination addresses and networks the rule is limited to; empty matches any.", ElementType: types.StringType},
 				"enabled":          dschema.BoolAttribute{Computed: true, MarkdownDescription: "A disabled rule is kept but not applied."},
 				"id":               dschema.StringAttribute{Computed: true, MarkdownDescription: "The object's identifier (a UUID), stable for its whole life; references and kernel rules name it."},
@@ -198,15 +171,11 @@ func appRulesDataSourceSchema(_ context.Context) dschema.Schema {
 				}}},
 				"scope":        dschema.StringAttribute{Computed: true, MarkdownDescription: "Global or one site or one node. Defaults to `global`. Allowed here: `global`, `site`, `node`."},
 				"server_names": dschema.ListAttribute{Computed: true, MarkdownDescription: "Example.com matches it and its subdomains; *.example.com only the subdomains; looked for in TLS and QUIC server names and HTTP hosts.", ElementType: types.StringType},
-				"source": dschema.ListNestedAttribute{Computed: true, MarkdownDescription: "Aliases of addresses: hosts and networks and URL tables and intel and users; empty is any. Each entry names an object (`ref`) or a value typed in (`literal`); `negate` matches everything but the entry.", NestedObject: dschema.NestedAttributeObject{Attributes: map[string]dschema.Attribute{
-					"literal": dschema.StringAttribute{Computed: true, MarkdownDescription: "A value typed in instead of an object: an address or a network in CIDR form, or for services a port or a port range such as `8000-8100`."},
-					"negate":  dschema.BoolAttribute{Computed: true, MarkdownDescription: "Matches everything but this entry. Services cannot be negated."},
-					"ref":     dschema.StringAttribute{Computed: true, MarkdownDescription: "The object the entry names. Ids of `testudo_alias`, `testudo_host` or `testudo_host_group` objects."},
-				}}},
-				"source_nets": dschema.ListAttribute{Computed: true, MarkdownDescription: "Source addresses and networks the rule is limited to; empty matches any.", ElementType: types.StringType},
-				"updated_at":  dschema.StringAttribute{Computed: true, MarkdownDescription: "When the object last changed; set by the server."},
-				"updated_by":  dschema.StringAttribute{Computed: true, MarkdownDescription: "The person or process that last changed the object; set by the server."},
-				"version":     dschema.Int64Attribute{Computed: true, MarkdownDescription: "Counts the object's changes; a write must name the version it read (If-Match)."},
+				"source":       dschema.SetAttribute{Computed: true, MarkdownDescription: "Aliases of addresses: hosts and networks and URL tables and intel and users; empty is any. Ids of `testudo_alias`, `testudo_host` or `testudo_host_group` objects.", ElementType: types.StringType},
+				"source_nets":  dschema.ListAttribute{Computed: true, MarkdownDescription: "Source addresses and networks the rule is limited to; empty matches any.", ElementType: types.StringType},
+				"updated_at":   dschema.StringAttribute{Computed: true, MarkdownDescription: "When the object last changed; set by the server."},
+				"updated_by":   dschema.StringAttribute{Computed: true, MarkdownDescription: "The person or process that last changed the object; set by the server."},
+				"version":      dschema.Int64Attribute{Computed: true, MarkdownDescription: "Counts the object's changes; a write must name the version it read (If-Match)."},
 			}}},
 		},
 	}

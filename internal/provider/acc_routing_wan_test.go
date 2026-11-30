@@ -170,7 +170,7 @@ resource "testudo_dynamic_dns" "home" {
 }
 
 // TestAccEdgeFilters: an XDP filter on an interface and an application
-// rule whose source is a host (a Match list, like a filter rule's).
+// rule whose source is a host.
 func TestAccEdgeFilters(t *testing.T) {
 	node, dev, host, xdp, app := accForeignNode(t), accDevice("xd"), accName("guest"), accName("xdp"), accName("app")
 	cfg := func(rate int, action string) string {
@@ -202,7 +202,7 @@ resource "testudo_app_rule" "no_ssh" {
   scope            = %[2]q
   action           = %[7]q
   applications     = ["ssh"]
-  source           = [{ ref = testudo_host.guest.id }]
+  source           = [testudo_host.guest.id]
   destination_nets = ["203.0.113.0/24"]
   enabled          = true
 }
@@ -214,7 +214,7 @@ resource "testudo_app_rule" "no_ssh" {
 		[]string{"testudo_xdp_filter.edge", "testudo_app_rule.no_ssh"},
 		resource.ComposeAggregateTestCheckFunc(
 			resource.TestCheckTypeSetElemAttrPair("testudo_xdp_filter.edge", "interfaces.*", "testudo_interface.edge", "id"),
-			resource.TestCheckResourceAttrPair("testudo_app_rule.no_ssh", "source.0.ref", "testudo_host.guest", "id"),
+			resource.TestCheckTypeSetElemAttrPair("testudo_app_rule.no_ssh", "source.*", "testudo_host.guest", "id"),
 		),
 		resource.ComposeAggregateTestCheckFunc(
 			resource.TestCheckResourceAttr("testudo_xdp_filter.edge", "syn_rate", "2000"),

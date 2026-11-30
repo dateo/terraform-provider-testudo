@@ -82,4 +82,3 @@ kinds:
     rename: { provider: dns_provider } # "provider" is reserved by Terraform
   - kind: xdp_filter
   - kind: app_rule
-    matches: [source, destination]

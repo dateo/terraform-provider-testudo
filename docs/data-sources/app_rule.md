@@ -34,7 +34,7 @@ data "testudo_app_rule" "example" {
 - `created_at` (String) When the object was created; set by the server.
 - `created_by` (String) The person or process that created the object; set by the server.
 - `description` (String) Free text for people: what the object is for. Empty says nothing.
-- `destination` (Attributes List) Aliases of addresses: hosts and networks and URL tables and intel and users; empty is any. Each entry names an object (`ref`) or a value typed in (`literal`); `negate` matches everything but the entry. (see [below for nested schema](#nestedatt--destination))
+- `destination` (Set of String) Aliases of addresses: hosts and networks and URL tables and intel and users; empty is any. Ids of `testudo_alias`, `testudo_host` or `testudo_host_group` objects.
 - `destination_nets` (List of String) Destination addresses and networks the rule is limited to; empty matches any.
 - `enabled` (Boolean) A disabled rule is kept but not applied.
 - `labels` (Map of String) Key and value pairs for grouping and filtering objects; Testudo itself reads none of them.
@@ -42,21 +42,11 @@ data "testudo_app_rule" "example" {
 - `overrides` (Attributes List) Values that replace the object's own fields at one site or node; empty means the same everywhere. (see [below for nested schema](#nestedatt--overrides))
 - `scope` (String) Global or one site or one node. Defaults to `global`. Allowed here: `global`, `site`, `node`.
 - `server_names` (List of String) Example.com matches it and its subdomains; *.example.com only the subdomains; looked for in TLS and QUIC server names and HTTP hosts.
-- `source` (Attributes List) Aliases of addresses: hosts and networks and URL tables and intel and users; empty is any. Each entry names an object (`ref`) or a value typed in (`literal`); `negate` matches everything but the entry. (see [below for nested schema](#nestedatt--source))
+- `source` (Set of String) Aliases of addresses: hosts and networks and URL tables and intel and users; empty is any. Ids of `testudo_alias`, `testudo_host` or `testudo_host_group` objects.
 - `source_nets` (List of String) Source addresses and networks the rule is limited to; empty matches any.
 - `updated_at` (String) When the object last changed; set by the server.
 - `updated_by` (String) The person or process that last changed the object; set by the server.
 - `version` (Number) Counts the object's changes; a write must name the version it read (If-Match).
-
-<a id="nestedatt--destination"></a>
-### Nested Schema for `destination`
-
-Read-Only:
-
-- `literal` (String) A value typed in instead of an object: an address or a network in CIDR form, or for services a port or a port range such as `8000-8100`.
-- `negate` (Boolean) Matches everything but this entry. Services cannot be negated.
-- `ref` (String) The object the entry names. Ids of `testudo_alias`, `testudo_host` or `testudo_host_group` objects.
-
 
 <a id="nestedatt--made_with"></a>
 ### Nested Schema for `made_with`
@@ -74,13 +64,3 @@ Read-Only:
 
 - `scope` (String) The site or node where the values apply.
 - `values` (String) The fields replaced there and their values, by JSON name. A JSON object; use `jsonencode()`.
-
-
-<a id="nestedatt--source"></a>
-### Nested Schema for `source`
-
-Read-Only:
-
-- `literal` (String) A value typed in instead of an object: an address or a network in CIDR form, or for services a port or a port range such as `8000-8100`.
-- `negate` (Boolean) Matches everything but this entry. Services cannot be negated.
-- `ref` (String) The object the entry names. Ids of `testudo_alias`, `testudo_host` or `testudo_host_group` objects.
