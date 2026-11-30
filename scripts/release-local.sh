@@ -74,7 +74,8 @@ release() {
 	[[ -z "$(git status --porcelain)" ]] || die "the working tree is not clean"
 	[[ "$(git describe --exact-match --tags HEAD 2>/dev/null)" == "$tag" ]] || die "HEAD is not the tag $tag: git checkout $tag"
 	git ls-remote --exit-code --tags origin "refs/tags/$tag" >/dev/null || die "the tag $tag is not on origin: git push origin $tag"
-	if git ls-remote --exit-code --heads origin "$tag" >/dev/null 2>&1; then
+	# Exact ref: a plain pattern would also match release/$tag.
+	if git ls-remote --exit-code origin "refs/heads/$tag" >/dev/null 2>&1; then
 		die "a branch named $tag exists on origin; the registry refuses a tag with a branch's name"
 	fi
 
