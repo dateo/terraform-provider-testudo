@@ -25,6 +25,19 @@ type kindSpec struct {
 	// CreateKeys is an API path below /api/v1 to POST to before a create;
 	// the fields of its answer go into the create request.
 	CreateKeys string
+	// CreateKeysBy are pre-create calls chosen by the plan's values.
+	CreateKeysBy []createKeysCase
+}
+
+// createKeysCase is a pre-create call made when the plan's fields have the
+// values in When: Body fields of the request (and the write-only secret of
+// SecretAttr as Secret) go to Path, and the answer into the create request.
+type createKeysCase struct {
+	When       map[string]string
+	Path       string
+	Body       []string
+	Secret     string
+	SecretAttr string
 }
 
 // valueType is the Terraform type of an attribute.
@@ -78,6 +91,9 @@ type attrSpec struct {
 	// does not take it (a user's password).
 	SetMethod   string
 	SetOnCreate bool
+	// KeysOnly: a write-only secret sent only in a pre-create call
+	// (createKeysCase), never in the object.
+	KeysOnly bool
 	// WOVersion marks a <field>_wo_version attribute: state only, never
 	// sent.
 	WOVersion bool

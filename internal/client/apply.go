@@ -94,7 +94,17 @@ func (c *Client) Rollback(ctx context.Context, reason string) error {
 // secret part in the node's secret store, and answers with what may leave
 // the node.
 func (c *Client) CreateKeys(ctx context.Context, path string) (map[string]any, error) {
-	resp, err := c.do(ctx, request{method: http.MethodPost, path: "/" + strings.Trim(path, "/")})
+	return c.CreateKeysWith(ctx, path, nil)
+}
+
+// CreateKeysWith is CreateKeys with a request body (pki/issue takes the
+// domains, pki/import the chain and the private key).
+func (c *Client) CreateKeysWith(ctx context.Context, path string, body map[string]any) (map[string]any, error) {
+	req := request{method: http.MethodPost, path: "/" + strings.Trim(path, "/")}
+	if body != nil {
+		req.body = body
+	}
+	resp, err := c.do(ctx, req)
 	if err != nil {
 		return nil, err
 	}

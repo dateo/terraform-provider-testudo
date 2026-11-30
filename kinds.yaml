@@ -90,3 +90,21 @@ kinds:
   - kind: lb_service
   - kind: middleware
   - kind: certificate_authority
+  # Certificates: the key is made or taken on the node, never in Terraform's
+  # state. internal_ca: pki/issue makes the key and the certificate; import:
+  # pki/import takes the chain and the private key (write-only key_pem_wo);
+  # acme: Testudo obtains and renews it. An issued or imported certificate
+  # covers fixed names, so changing them replaces it.
+  - kind: certificate
+    create_keys_by:
+      - when: { source: internal_ca }
+        path: pki/issue
+        body: [domains]
+      - when: { source: import }
+        path: pki/import
+        body: [chain_pem]
+        secret:
+          field: key_pem
+          description: The certificate's private key, PEM-encoded (source = "import").
+    optional_computed: [chain_pem]
+    replace_on: [source, domains, chain_pem]

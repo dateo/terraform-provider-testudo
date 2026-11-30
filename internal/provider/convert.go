@@ -83,6 +83,9 @@ func toAPI(attrs []*attrSpec, in apiInput) (map[string]any, error) {
 		if !a.sent() {
 			continue
 		}
+		if a.KeysOnly {
+			continue // only in a pre-create call
+		}
 		if a.WriteOnly && a.SetPath != "" && (update || a.SetOnCreate) {
 			// Not part of the object: valuesToSet sends it by SetPath.
 			continue
@@ -600,4 +603,51 @@ func valuesToSet(attrs []*attrSpec, plan, config, state tftypes.Value) (out []va
 		out = append(out, valueToSet{attr: a, value: s})
 	}
 	return out, cleared, nil
+}
+
+// keysCall picks the pre-create call for obj (the request body built from
+// the plan) and builds its body: the Body fields of obj and the secret from
+// the configuration. ok is false when no case applies.
+func keysCall(cases []createKeysCase, obj map[string]any, config tftypes.Value) (c createKeysCase, body map[string]any, ok bool, err error) {
+	cfg, _ := objectAttrs(config)
+	for _, k := range cases {
+		match := true
+		for f, want := range k.When {
+			if stringOf(obj[f]) != want {
+				match = false
+				break
+			}
+		}
+		if !match {
+			continue
+		}
+		body = map[string]any{}
+		for _, f := range k.Body {
+			if v, ok := obj[f]; ok {
+				body[f] = v
+			}
+		}
+		if k.Secret != "" {
+			v, ok := cfg[k.SecretAttr]
+			if !ok || v.IsNull() || !v.IsKnown() {
+				return k, nil, true, fmt.Errorf("%s is needed when %s", k.SecretAttr, whenText(k.When))
+			}
+			var s string
+			if err := v.As(&s); err != nil {
+				return k, nil, true, err
+			}
+			body[k.Secret] = s
+		}
+		return k, body, true, nil
+	}
+	return createKeysCase{}, nil, false, nil
+}
+
+func whenText(when map[string]string) string {
+	parts := make([]string, 0, len(when))
+	for f, v := range when {
+		parts = append(parts, fmt.Sprintf("%s = %q", f, v))
+	}
+	sort.Strings(parts)
+	return strings.Join(parts, " and ")
 }

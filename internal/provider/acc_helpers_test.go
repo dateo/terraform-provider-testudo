@@ -96,6 +96,7 @@ var accKinds = map[string]string{
 	"testudo_lb_service":            "lb-services",
 	"testudo_middleware":            "middlewares",
 	"testudo_certificate_authority": "certificate-authorities",
+	"testudo_certificate":           "certificates",
 }
 
 // accCheckDestroyed checks that every testudo resource of the last state is

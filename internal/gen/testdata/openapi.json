@@ -372,6 +372,32 @@
     }
    }
   },
+  "/api/v1/widget-issue": {
+   "post": {
+    "responses": {
+     "201": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "properties": {
+          "key_ref": {
+           "type": "string"
+          },
+          "name": {
+           "type": "string"
+          },
+          "pubkey": {
+           "type": "string"
+          }
+         },
+         "type": "object"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
   "/api/v1/widget-key": {
    "post": {
     "responses": {

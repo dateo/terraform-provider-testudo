@@ -55,6 +55,7 @@ var generatedResources = []func() resource.Resource{
 	newLbServiceResource,
 	newMiddlewareResource,
 	newCertificateAuthorityResource,
+	newCertificateResource,
 }
 
 // generatedDataSources are their data sources.
@@ -151,4 +152,6 @@ var generatedDataSources = []func() datasource.DataSource{
 	newMiddlewaresDataSource,
 	newCertificateAuthorityDataSource,
 	newCertificateAuthoritiesDataSource,
+	newCertificateDataSource,
+	newCertificatesDataSource,
 }

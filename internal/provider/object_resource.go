@@ -109,6 +109,26 @@ func (r *objectResource) Create(ctx context.Context, req resource.CreateRequest,
 			obj[k] = v
 		}
 	}
+	if c, body, ok, err := keysCall(r.kind.CreateKeysBy, obj, req.Config.Raw); ok {
+		if err != nil {
+			resp.Diagnostics.AddError("Missing value", err.Error())
+			return
+		}
+		// Key material from the node (pki/issue, pki/import): the secret part
+		// stays in its secret store; the answer goes into the create request.
+		keys, err := r.client.CreateKeysWith(ctx, c.Path, body)
+		if err != nil {
+			resp.Diagnostics.Append(apiDiagnostics("prepare", r.what(stringOf(obj["name"])), err, nil)...)
+			return
+		}
+		// What the user configured wins: the answer fills in the rest (the
+		// hidden key_ref, a chain_pem Testudo made, not_after).
+		for k, v := range keys {
+			if _, set := obj[k]; !set {
+				obj[k] = v
+			}
+		}
+	}
 	// The id is chosen here, so that a create whose answer is lost can be
 	// found again.
 	id := uuid.NewString()
