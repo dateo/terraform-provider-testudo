@@ -6,16 +6,21 @@ All notable changes to this provider are documented here. The format follows
 
 ## Unreleased
 
+## 0.1.0 (2026-11-30)
+
+The first release. It manages zones, aliases and filter rules of a Testudo firewall, built from Testudo's API schema at `5c1b122`.
+
 ### Added
 
-- Repository scaffold: an empty `testudo` provider on the Terraform Plugin Framework (protocol 6), CI, documentation generation and release configuration.
-- Provider configuration: `endpoint`, `token`, `ca_cert_pem`, `insecure` and `timeout`, with the environment variables `TESTUDO_ENDPOINT`, `TESTUDO_TOKEN` and `TESTUDO_INSECURE`. The provider checks the token against `/api/v1/whoami` when it starts.
-- API client for Testudo's configuration API, with retries on `503 not_leader`/`no_quorum` and on connection errors.
-- Write path with commit-confirm: writes are serialized inside the provider and confirmed straight away. The provider confirms only its own pending change (by index), waits with backoff (1 s up to 15 s) while another actor's change is pending, and reports failed stages, failed confirms, conflicts (with the changed fields) and objects still in use as diagnostics.
-- Generator (`internal/gen`, run by `go generate ./...`): resources and data sources for the kinds in `kinds.yaml`, generated from `api/openapi.json`.
-- Resources `testudo_zone`, `testudo_alias`, `testudo_filter_rule` with import by id, and data sources `testudo_zone(s)`, `testudo_alias(es)`, `testudo_filter_rule(s)`.
+- Resources `testudo_zone`, `testudo_alias` and `testudo_filter_rule`, with import by id. Each has a data source that looks up one object by `id` or `name` (`testudo_zone`, `testudo_alias`, `testudo_filter_rule`), and one that lists objects with an optional query (`testudo_zones`, `testudo_aliases`, `testudo_filter_rules`).
 - `testudo_filter_rule`: `from_addresses`, `to_addresses` and `services` are lists of `{ ref, literal, negate }`, the form Testudo stores them in (its schema still describes them as id lists, noahzmr/testudo#39).
-- Acceptance tests for the three resources against a real Testudo: lifecycle and import, references, drift, deleting an object still in use, 20 rules in parallel, and 422 field messages.
-- Examples for every resource and data source, and the guide *Commit-confirm: how changes reach the firewall*.
-- `scripts/testenv.sh up|down|env|logs`: a Testudo at the `api/SOURCE` commit in a container for acceptance tests, and a `testacc` CI job that uses it.
-- `scripts/sync-schema.sh <ref>` vendors Testudo's OpenAPI document into `api/openapi.json`.
+- Commit-confirm: every create, update and delete is applied and confirmed straight away. Writes are serialized inside the provider. The provider confirms only its own pending change (by index), waits with backoff (1 s up to 15 s, bounded by `timeouts`) while another actor's change is pending, and leaves Testudo's 60 s rollback as the safety net. See the guide *Commit-confirm: how changes reach the firewall*.
+- Error reporting: Testudo's field errors appear at the attribute; conflicts list the changed fields; objects still in use list who uses them; failed stages and failed confirms say what was rolled back.
+- Provider configuration: `endpoint`, `token`, `ca_cert_pem`, `insecure` and `timeout`, with the environment variables `TESTUDO_ENDPOINT`, `TESTUDO_TOKEN` and `TESTUDO_INSECURE`. The provider checks the token against `/api/v1/whoami` when it starts.
+- Retries on `503 not_leader`/`no_quorum` and on connection errors (writes only when the connection was never made).
+
+### Development
+
+- Generator (`internal/gen`, run by `go generate ./...`): resources and data sources for the kinds in `kinds.yaml`, generated from `api/openapi.json`. `scripts/sync-schema.sh <ref>` updates the schema from Testudo.
+- `scripts/testenv.sh up|down|env|logs`: a Testudo at the `api/SOURCE` commit in a container, for the acceptance tests (`make testacc`).
+- `scripts/release-local.sh`: builds, signs and publishes a release from the machine that holds the release key.
