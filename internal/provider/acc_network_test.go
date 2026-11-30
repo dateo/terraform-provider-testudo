@@ -196,7 +196,9 @@ resource "testudo_vlan" "v" {
 
 // TestAccRouting covers a VRF with an interface in it, a gateway on that
 // interface, a route through the gateway, one through a gateway group, and
-// a policy route.
+// a policy route. The group is named through the gateway's attribute:
+// Testudo refuses a group no gateway belongs to yet, and the reference
+// makes Terraform create the gateway first.
 func TestAccRouting(t *testing.T) {
 	node := accForeignNode(t)
 	vrf, dev, gw, r1, r2, pr := accDevice("vr"), accDevice("tr"), accName("gw"), accName("r1"), accName("r2"), accName("pr")
@@ -249,7 +251,7 @@ resource "testudo_route" "via_group" {
   name          = %[6]q
   scope         = local.node
   destination   = "10.70.0.0/16"
-  gateway_group = "uplinks"
+  gateway_group = testudo_gateway.g.group
   enabled       = true
 }
 
@@ -258,7 +260,7 @@ resource "testudo_policy_route" "p" {
   scope         = local.node
   mark          = 42
   table         = 200
-  gateway_group = "uplinks"
+  gateway_group = testudo_gateway.g.group
   enabled       = true
 }
 `, node, vrf, dev, gw, r1, r2, pr, metric))

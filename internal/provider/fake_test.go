@@ -158,7 +158,7 @@ func (f *fakeAPI) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			}
 			delete(in, "value")
 		}
-		if f.scopeProblem(w, seg, in) {
+		if f.scopeProblem(w, seg, in) || f.groupProblem(w, seg, in) {
 			return
 		}
 		now := time.Now().UTC().Format(time.RFC3339)
@@ -183,7 +183,7 @@ func (f *fakeAPI) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 				in[f] = cur[f]
 			}
 		}
-		if f.scopeProblem(w, seg, in) {
+		if f.scopeProblem(w, seg, in) || f.groupProblem(w, seg, in) {
 			return
 		}
 		in["version"] = toInt(cur["version"]) + 1
@@ -233,6 +233,26 @@ func (f *fakeAPI) scopeProblem(w http.ResponseWriter, kind string, in map[string
 	msg := fmt.Sprintf("references %s %s, which does not exist", ref, id)
 	b, _ := json.Marshal(map[string]any{"error": "inconsistent", "message": "model is inconsistent: " + msg,
 		"problems": []any{map[string]any{"kind": kind, "id": in["id"], "name": in["name"], "field": "scope", "message": msg}}})
+	w.WriteHeader(422)
+	_, _ = w.Write(b)
+	return true
+}
+
+// groupProblem answers 422 inconsistent, as Testudo does, when a route or
+// policy route names a gateway group no gateway belongs to.
+func (f *fakeAPI) groupProblem(w http.ResponseWriter, kind string, in map[string]any) bool {
+	group, _ := in["gateway_group"].(string)
+	if group == "" || (kind != "routes" && kind != "policy-routes") {
+		return false
+	}
+	for _, g := range f.objects["gateways"] {
+		if g["group"] == group {
+			return false
+		}
+	}
+	msg := fmt.Sprintf("no gateway belongs to group %q", group)
+	b, _ := json.Marshal(map[string]any{"error": "inconsistent", "message": "model is inconsistent: " + msg,
+		"problems": []any{map[string]any{"kind": kind, "id": in["id"], "name": in["name"], "field": "gateway_group", "message": msg}}})
 	w.WriteHeader(422)
 	_, _ = w.Write(b)
 	return true
