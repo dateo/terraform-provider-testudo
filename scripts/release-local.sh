@@ -24,6 +24,10 @@ root=$(cd "$(dirname "$0")/.." && pwd)
 tools=$root/.tools
 cd "$root"
 
+# The release goes to GitHub. goreleaser refuses to run when it also finds
+# a token for another forge in the environment, so those are not passed on.
+unset GITLAB_TOKEN GITEA_TOKEN
+
 log() { echo "release: $*" >&2; }
 die() { log "$*"; exit 1; }
 
