@@ -6,7 +6,6 @@ package provider
 import (
 	"encoding/json"
 	"fmt"
-	"io"
 	"net/http"
 	"net/http/httptest"
 	"strconv"
@@ -73,7 +72,13 @@ func (f *fakeAPI) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	p := strings.TrimPrefix(r.URL.Path, "/api/v1/")
 	switch {
 	case p == "whoami":
-		_, _ = io.WriteString(w, `{"name":"terraform","permissions":["*"]}`)
+		may := map[string]any{}
+		for _, nr := range generatedResources {
+			if or, ok := nr().(*objectResource); ok {
+				may[or.kind.TypeName] = map[string]any{"view": true, "create": true, "delete": true}
+			}
+		}
+		_ = json.NewEncoder(w).Encode(map[string]any{"name": "terraform", "permissions": []string{"*:write"}, "may": may})
 		return
 	case p == "apply" && r.Method == http.MethodGet:
 		var pend any
@@ -96,6 +101,22 @@ func (f *fakeAPI) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	if uid, ok := strings.CutPrefix(p, "users/"); ok && strings.HasSuffix(uid, "/password") && r.Method == http.MethodPost {
+		// Not a change of the model: the secret store only, no pending.
+		uid = strings.TrimSuffix(uid, "/password")
+		if _, ok := f.objects["users"][uid]; !ok {
+			problem(w, 404, "not_found", "no such user")
+			return
+		}
+		var in struct {
+			Password string `json:"password"`
+		}
+		_ = json.NewDecoder(r.Body).Decode(&in)
+		f.secrets[uid] = in.Password
+		f.writes["POST password"]++
+		w.WriteHeader(http.StatusNoContent)
+		return
+	}
 	if cid, ok := strings.CutPrefix(p, "credentials/"); ok && strings.HasSuffix(cid, "/value") && r.Method == http.MethodPut {
 		f.putValue(w, r, strings.TrimSuffix(cid, "/value"))
 		return
@@ -157,6 +178,10 @@ func (f *fakeAPI) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			_, _ = w.Write(b)
 			return
 		}
+		if _, ok := in["password"]; ok && seg == "users" {
+			problem(w, 400, "bad_request", `model: decode user: json: unknown field "password"`)
+			return
+		}
 		if seg == "credentials" {
 			// The value is write-only: Testudo keeps it in the secret
 			// store and the object only says that it is set.
@@ -188,6 +213,10 @@ func (f *fakeAPI) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		}
 		var in map[string]any
 		_ = json.NewDecoder(r.Body).Decode(&in)
+		if _, ok := in["password"]; ok && seg == "users" {
+			problem(w, 400, "bad_request", `model: decode user: json: unknown field "password"`)
+			return
+		}
 		if _, ok := in["value"]; ok && seg == "credentials" {
 			// Testudo decodes an update strictly: the value is not a field.
 			problem(w, 400, "bad_request", `model: decode credential: json: unknown field "value"`)

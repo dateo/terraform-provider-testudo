@@ -136,13 +136,20 @@ func (o *Objects) Delete(ctx context.Context, id string, ifMatch Version) (Write
 	return writeResult(resp.header), nil
 }
 
-// put sends obj to a sub-resource (path below /api/v1) that answers with
-// the object it changed, such as credentials/<id>/value.
-func (c *Client) put(ctx context.Context, path string, obj Object) (Object, Version, WriteResult, error) {
+// put sends obj to a sub-resource (path below /api/v1) with method (PUT
+// when empty), such as credentials/<id>/value. An answer with an object
+// returns it with its version; one without (204) returns nil.
+func (c *Client) put(ctx context.Context, method, path string, obj Object) (Object, Version, WriteResult, error) {
+	if method == "" {
+		method = http.MethodPut
+	}
 	p := "/" + strings.Trim(path, "/")
-	resp, err := c.do(ctx, request{method: http.MethodPut, path: p, body: obj})
+	resp, err := c.do(ctx, request{method: method, path: p, body: obj})
 	if err != nil {
 		return nil, 0, WriteResult{}, err
+	}
+	if len(bytes.TrimSpace(resp.body)) == 0 {
+		return nil, 0, writeResult(resp.header), nil
 	}
 	out, v, err := decodeObject(p, resp)
 	return out, v, writeResult(resp.header), err

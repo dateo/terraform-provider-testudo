@@ -153,6 +153,7 @@ resource "testudo_ipsec_tunnel" "t" {
 // that it holds one (value_set), the state never has it, and a new
 // value_wo_version replaces it.
 func TestAccCredential(t *testing.T) {
+	accNeeds(t, "credential")
 	name := accName("cred")
 	first, second := "tfacc-"+accName("v1"), "tfacc-"+accName("v2")
 	cfg := func(value string, version int, desc string) string {

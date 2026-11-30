@@ -49,8 +49,11 @@ type Op struct {
 	Object Object
 	// IfMatch is the version an update or delete is based on.
 	IfMatch Version
-	// Path is the API path below /api/v1 that an OpPut goes to.
-	Path string
+	// Path is the API path below /api/v1 that an OpPut goes to, and
+	// Method its HTTP method (default PUT). Such a call may answer without
+	// an object (204): then WriteOutcome.Object is nil.
+	Path   string
+	Method string
 }
 
 // WriteOutcome is what Write did.
@@ -166,7 +169,7 @@ func (c *Client) send(ctx context.Context, op Op) (*WriteOutcome, WriteResult, e
 	case OpDelete:
 		wr, err = objs.Delete(ctx, op.ID, op.IfMatch)
 	case OpPut:
-		out.Object, out.Version, wr, err = c.put(ctx, op.Path, op.Object)
+		out.Object, out.Version, wr, err = c.put(ctx, op.Method, op.Path, op.Object)
 	default:
 		err = fmt.Errorf("unknown write %v", op.Type)
 	}

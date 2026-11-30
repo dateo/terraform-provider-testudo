@@ -36,6 +36,11 @@ var generatedResources = []func() resource.Resource{
 	newDnsRecordResource,
 	newNtpServiceResource,
 	newRouterAdvertResource,
+	newUserResource,
+	newGroupResource,
+	newRoleResource,
+	newAccessResourceResource,
+	newAccessPolicyResource,
 }
 
 // generatedDataSources are their data sources.
@@ -94,4 +99,14 @@ var generatedDataSources = []func() datasource.DataSource{
 	newNtpServicesDataSource,
 	newRouterAdvertDataSource,
 	newRouterAdvertsDataSource,
+	newUserDataSource,
+	newUsersDataSource,
+	newGroupDataSource,
+	newGroupsDataSource,
+	newRoleDataSource,
+	newRolesDataSource,
+	newAccessResourceDataSource,
+	newAccessResourcesDataSource,
+	newAccessPolicyDataSource,
+	newAccessPoliciesDataSource,
 }

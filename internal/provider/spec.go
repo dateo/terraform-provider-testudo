@@ -73,6 +73,11 @@ type attrSpec struct {
 	// body but, when VersionAttr changed, by a PUT to this path ({id} for
 	// the object's id).
 	SetPath string
+	// SetMethod is SetPath's method (PUT when empty). SetOnCreate sends the
+	// value by SetPath right after a create, for kinds whose create body
+	// does not take it (a user's password).
+	SetMethod   string
+	SetOnCreate bool
 	// WOVersion marks a <field>_wo_version attribute: state only, never
 	// sent.
 	WOVersion bool

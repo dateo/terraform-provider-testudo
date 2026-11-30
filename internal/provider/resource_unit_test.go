@@ -501,3 +501,68 @@ resource "testudo_credential" "psk" {
 		},
 	})
 }
+
+// TestUnitUserPassword: a local user's password is write-only and goes by
+// POST /users/{id}/password right after the create (the create body does
+// not take it), and again only when password_wo_version changes.
+func TestUnitUserPassword(t *testing.T) {
+	api, srv := newFakeAPI(t)
+	cfg := func(pw string, version int, disabled bool) string {
+		return fakeProviderBlock(srv.URL) + fmt.Sprintf(`
+resource "testudo_user" "u" {
+  name                = "bob"
+  username            = "bob"
+  source              = "local"
+  disabled            = %t
+  password_wo         = %q
+  password_wo_version = %d
+}
+`, disabled, pw, version)
+	}
+	id := func() string {
+		api.mu.Lock()
+		defer api.mu.Unlock()
+		for id := range api.objects["users"] {
+			return id
+		}
+		return ""
+	}
+	resource.UnitTest(t, resource.TestCase{
+		ProtoV6ProviderFactories: testAccProtoV6ProviderFactories,
+		Steps: []resource.TestStep{
+			{
+				Config: cfg("first-Passw0rd", 1, false),
+				Check: resource.ComposeAggregateTestCheckFunc(
+					accCheckNoSecretsInState("first-Passw0rd"),
+					func(*terraform.State) error {
+						if api.writes["POST password"] != 1 || api.secrets[id()] != "first-Passw0rd" {
+							return fmt.Errorf("password set %d times, store holds %q", api.writes["POST password"], api.secrets[id()])
+						}
+						return nil
+					},
+				),
+			},
+			{
+				Config: cfg("first-Passw0rd", 1, true),
+				Check: func(*terraform.State) error {
+					if api.writes["POST password"] != 1 {
+						return fmt.Errorf("the password was sent again without a new version")
+					}
+					return nil
+				},
+			},
+			{
+				Config: cfg("second-Passw0rd", 2, true),
+				Check: resource.ComposeAggregateTestCheckFunc(
+					accCheckNoSecretsInState("first-Passw0rd", "second-Passw0rd"),
+					func(*terraform.State) error {
+						if api.writes["POST password"] != 2 || api.secrets[id()] != "second-Passw0rd" {
+							return fmt.Errorf("password set %d times, store holds %q", api.writes["POST password"], api.secrets[id()])
+						}
+						return nil
+					},
+				),
+			},
+		},
+	})
+}

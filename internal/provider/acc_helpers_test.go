@@ -14,6 +14,7 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/hashicorp/terraform-plugin-testing/helper/acctest"
+	"github.com/hashicorp/terraform-plugin-testing/helper/resource"
 	"github.com/hashicorp/terraform-plugin-testing/terraform"
 
 	"github.com/dateo/terraform-provider-testudo/internal/client"
@@ -76,6 +77,11 @@ var accKinds = map[string]string{
 	"testudo_dns_record":      "dns-records",
 	"testudo_ntp_service":     "ntp-services",
 	"testudo_router_advert":   "router-adverts",
+	"testudo_role":            "roles",
+	"testudo_group":           "groups",
+	"testudo_user":            "users",
+	"testudo_access_resource": "access-resources",
+	"testudo_access_policy":   "access-policies",
 }
 
 // accCheckDestroyed checks that every testudo resource of the last state is
@@ -183,4 +189,26 @@ func accDelete(t *testing.T, seg, id string) {
 // environment) followed by the resources.
 func accConfig(parts ...string) string {
 	return "provider \"testudo\" {}\n" + strings.Join(parts, "\n")
+}
+
+// accNeeds skips a test when the target's token may not create and delete
+// every kind it names (whoami's may). A lab token scoped to some areas
+// runs the tests it can and skips the rest, with the reason.
+func accNeeds(t *testing.T, kinds ...string) {
+	t.Helper()
+	if os.Getenv(resource.EnvTfAcc) == "" {
+		t.Skipf("acceptance tests run with %s=1", resource.EnvTfAcc)
+	}
+	testAccPreCheck(t)
+	ctx, cancel := accCtx()
+	defer cancel()
+	id, err := accClient(t).Whoami(ctx)
+	if err != nil {
+		t.Fatalf("whoami: %v", err)
+	}
+	for _, k := range kinds {
+		if r := id.May[k]; !r.Create || !r.Delete {
+			t.Skipf("the token may not create and delete %s here", k)
+		}
+	}
 }
