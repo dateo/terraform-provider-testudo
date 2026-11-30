@@ -6,6 +6,10 @@ All notable changes to this provider are documented here. The format follows
 
 ## Unreleased
 
+### Added
+
+- Firewall and NAT kinds: resources `testudo_host`, `testudo_host_group`, `testudo_service`, `testudo_service_group`, `testudo_geo_region`, `testudo_nat_rule` and `testudo_firewall_policy`, each with a data source by `id` or `name` and a list data source. Filter rules can now name hosts, host groups, services and service groups that Terraform manages.
+
 ## 0.1.0 (2026-11-30)
 
 The first release. It manages zones, aliases and filter rules of a Testudo firewall, built from Testudo's API schema at `5c1b122`.

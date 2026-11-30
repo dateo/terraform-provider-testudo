@@ -12,6 +12,13 @@ var generatedResources = []func() resource.Resource{
 	newZoneResource,
 	newAliasResource,
 	newFilterRuleResource,
+	newNatRuleResource,
+	newServiceResource,
+	newServiceGroupResource,
+	newHostResource,
+	newHostGroupResource,
+	newGeoRegionResource,
+	newFirewallPolicyResource,
 }
 
 // generatedDataSources are their data sources.
@@ -22,4 +29,18 @@ var generatedDataSources = []func() datasource.DataSource{
 	newAliasesDataSource,
 	newFilterRuleDataSource,
 	newFilterRulesDataSource,
+	newNatRuleDataSource,
+	newNatRulesDataSource,
+	newServiceDataSource,
+	newServicesDataSource,
+	newServiceGroupDataSource,
+	newServiceGroupsDataSource,
+	newHostDataSource,
+	newHostsDataSource,
+	newHostGroupDataSource,
+	newHostGroupsDataSource,
+	newGeoRegionDataSource,
+	newGeoRegionsDataSource,
+	newFirewallPolicyDataSource,
+	newFirewallPoliciesDataSource,
 }
