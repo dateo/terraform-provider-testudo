@@ -67,6 +67,7 @@ var widgetKind = &kindSpec{
 		{Name: "password_wo_version", JSON: "password", Type: tInt64, WOVersion: true},
 		{Name: "port", JSON: "port", Type: tInt64},
 		{Name: "ports", JSON: "ports", Type: tList, Elem: tInt64},
+		{Name: "pubkey", JSON: "pubkey", Type: tString, Computed: true},
 		{Name: "scope", JSON: "scope", Type: tString, Computed: true},
 		{Name: "sources", JSON: "sources", Type: tListObject, Attrs: []*attrSpec{
 			{Name: "literal", JSON: "literal", Type: tString},
@@ -82,6 +83,8 @@ var widgetKind = &kindSpec{
 		{Name: "weight", JSON: "weight", Type: tFloat64},
 		{Name: "zone", JSON: "zone", Type: tString},
 	},
+	Hidden:     []string{"key_ref"},
+	CreateKeys: "widget-key",
 }
 
 func newWidgetResource() resource.Resource {
@@ -98,7 +101,7 @@ func newWidgetsDataSource() datasource.DataSource {
 
 func widgetResourceSchema(ctx context.Context) rschema.Schema {
 	return rschema.Schema{
-		MarkdownDescription: "Manages a Testudo widget (`/api/v1/widgets`).\n\nEvery change is applied in Testudo right away and confirmed by the provider (commit-confirm); see the commit-confirm guide. Import by id.",
+		MarkdownDescription: "Manages a Testudo widget (`/api/v1/widgets`). On create, the provider has Testudo make the key material (`POST /api/v1/widget-key`): the secret part stays in the node's secret store and never reaches Terraform. Secrets Testudo holds for this object (`key_ref`) are not attributes and never reach state; updates leave them as they are.\n\nEvery change is applied in Testudo right away and confirmed by the provider (commit-confirm); see the commit-confirm guide. Import by id.",
 		Attributes: map[string]rschema.Attribute{
 			"at": rschema.StringAttribute{Optional: true, MarkdownDescription: "At. Format: `15:04`."},
 			"backends": rschema.ListNestedAttribute{Optional: true, MarkdownDescription: "Backends.", NestedObject: rschema.NestedAttributeObject{Attributes: map[string]rschema.Attribute{
@@ -133,6 +136,7 @@ func widgetResourceSchema(ctx context.Context) rschema.Schema {
 			"password_wo_version": rschema.Int64Attribute{Optional: true, MarkdownDescription: "Change this number to send a new `password_wo` on update."},
 			"port":                rschema.Int64Attribute{Optional: true, MarkdownDescription: "Port.", Validators: []validator.Int64{int64validator.AtLeast(1), int64validator.AtMost(65535)}},
 			"ports":               rschema.ListAttribute{Optional: true, MarkdownDescription: "Ports.", ElementType: types.Int64Type, Validators: []validator.List{listvalidator.ValueInt64sAre(int64validator.AtLeast(1), int64validator.AtMost(65535))}},
+			"pubkey":              rschema.StringAttribute{Computed: true, MarkdownDescription: "The public key. Set by Testudo when the object is created.", PlanModifiers: []planmodifier.String{stringplanmodifier.UseStateForUnknown()}},
 			"scope":               rschema.StringAttribute{Optional: true, Computed: true, MarkdownDescription: "Global or one site or one node. Defaults to `global`. Allowed here: `global`, `site`.", Validators: []validator.String{stringvalidator.RegexMatches(regexp.MustCompile(`^(global|site:[0-9a-f-]{36})$`), "must be one of the scopes this kind allows: global, site"), stringvalidator.LengthAtLeast(1), stringvalidator.RegexMatches(regexp.MustCompile(`^(global|(site|node):[0-9a-f-]{36})$`), "must match ^(global|(site|node):[0-9a-f-]{36})$")}, Default: stringdefault.StaticString("global")},
 			"sources": rschema.ListNestedAttribute{Optional: true, MarkdownDescription: "Sources. Each entry names an object (`ref`) or a value typed in (`literal`); `negate` matches everything but the entry.", NestedObject: rschema.NestedAttributeObject{Attributes: map[string]rschema.Attribute{
 				"literal": rschema.StringAttribute{Optional: true, MarkdownDescription: "A value typed in instead of an object: an address or a network in CIDR form, or for services a port or a port range such as `8000-8100`."},
@@ -197,6 +201,7 @@ func widgetDataSourceSchema(_ context.Context) dschema.Schema {
 			"owner_email": dschema.StringAttribute{Computed: true, MarkdownDescription: "Owner e-mail."},
 			"port":        dschema.Int64Attribute{Computed: true, MarkdownDescription: "Port."},
 			"ports":       dschema.ListAttribute{Computed: true, MarkdownDescription: "Ports.", ElementType: types.Int64Type},
+			"pubkey":      dschema.StringAttribute{Computed: true, MarkdownDescription: "The public key. Set by Testudo when the object is created."},
 			"scope":       dschema.StringAttribute{Computed: true, MarkdownDescription: "Global or one site or one node. Defaults to `global`. Allowed here: `global`, `site`."},
 			"sources": dschema.ListNestedAttribute{Computed: true, MarkdownDescription: "Sources. Each entry names an object (`ref`) or a value typed in (`literal`); `negate` matches everything but the entry.", NestedObject: dschema.NestedAttributeObject{Attributes: map[string]dschema.Attribute{
 				"literal": dschema.StringAttribute{Computed: true, MarkdownDescription: "A value typed in instead of an object: an address or a network in CIDR form, or for services a port or a port range such as `8000-8100`."},
@@ -252,6 +257,7 @@ func widgetsDataSourceSchema(_ context.Context) dschema.Schema {
 				"owner_email": dschema.StringAttribute{Computed: true, MarkdownDescription: "Owner e-mail."},
 				"port":        dschema.Int64Attribute{Computed: true, MarkdownDescription: "Port."},
 				"ports":       dschema.ListAttribute{Computed: true, MarkdownDescription: "Ports.", ElementType: types.Int64Type},
+				"pubkey":      dschema.StringAttribute{Computed: true, MarkdownDescription: "The public key. Set by Testudo when the object is created."},
 				"scope":       dschema.StringAttribute{Computed: true, MarkdownDescription: "Global or one site or one node. Defaults to `global`. Allowed here: `global`, `site`."},
 				"sources": dschema.ListNestedAttribute{Computed: true, MarkdownDescription: "Sources. Each entry names an object (`ref`) or a value typed in (`literal`); `negate` matches everything but the entry.", NestedObject: dschema.NestedAttributeObject{Attributes: map[string]dschema.Attribute{
 					"literal": dschema.StringAttribute{Computed: true, MarkdownDescription: "A value typed in instead of an object: an address or a network in CIDR form, or for services a port or a port range such as `8000-8100`."},

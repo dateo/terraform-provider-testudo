@@ -18,6 +18,13 @@ type kindSpec struct {
 	Label string
 	// Attrs are the object's attributes, in schema order.
 	Attrs []*attrSpec
+	// Hidden are API fields that never reach Terraform: names of entries
+	// in the node's secret store. An update sends the mask for them, so
+	// Testudo keeps what it holds.
+	Hidden []string
+	// CreateKeys is an API path below /api/v1 to POST to before a create;
+	// the fields of its answer go into the create request.
+	CreateKeys string
 }
 
 // valueType is the Terraform type of an attribute.

@@ -94,6 +94,19 @@ func (r *objectResource) Create(ctx context.Context, req resource.CreateRequest,
 		resp.Diagnostics.AddError("Building the request failed", err.Error())
 		return
 	}
+	if r.kind.CreateKeys != "" {
+		// Key material is made on the node (wg/tunnel-key): the secret
+		// stays in its secret store, the answer carries the entry's name
+		// and what may leave the node, such as the public key.
+		keys, err := r.client.CreateKeys(ctx, r.kind.CreateKeys)
+		if err != nil {
+			resp.Diagnostics.Append(apiDiagnostics("create keys for", r.what(stringOf(obj["name"])), err, nil)...)
+			return
+		}
+		for k, v := range keys {
+			obj[k] = v
+		}
+	}
 	// The id is chosen here, so that a create whose answer is lost can be
 	// found again.
 	id := uuid.NewString()
@@ -152,6 +165,11 @@ func (r *objectResource) Update(ctx context.Context, req resource.UpdateRequest,
 		return
 	}
 	obj["id"] = id
+	// Secrets Testudo holds (key_ref, preshared_ref) never reach
+	// Terraform; the mask tells Testudo to keep them.
+	for _, h := range r.kind.Hidden {
+		obj[h] = secretMask
+	}
 
 	out, err := r.client.Write(ctx, client.Op{Type: client.OpUpdate, Kind: r.kind.Path, ID: id, Object: obj, IfMatch: version})
 	if err != nil {

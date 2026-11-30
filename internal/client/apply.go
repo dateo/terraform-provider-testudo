@@ -8,6 +8,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"net/http"
+	"strings"
 	"time"
 )
 
@@ -76,4 +77,20 @@ func (c *Client) Rollback(ctx context.Context, reason string) error {
 	}
 	_, err := c.do(ctx, request{method: http.MethodPost, path: "/apply/rollback", body: body})
 	return err
+}
+
+// CreateKeys POSTs to path (below /api/v1, such as wg/tunnel-key) and
+// returns the answer's fields. Testudo makes key material there, keeps the
+// secret part in the node's secret store, and answers with what may leave
+// the node.
+func (c *Client) CreateKeys(ctx context.Context, path string) (map[string]any, error) {
+	resp, err := c.do(ctx, request{method: http.MethodPost, path: "/" + strings.Trim(path, "/")})
+	if err != nil {
+		return nil, err
+	}
+	var out map[string]any
+	if err := decodeJSON(resp.body, &out); err != nil {
+		return nil, fmt.Errorf("decoding /%s: %w", path, err)
+	}
+	return out, nil
 }

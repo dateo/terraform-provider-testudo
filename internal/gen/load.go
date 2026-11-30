@@ -40,6 +40,15 @@ type KindConfig struct {
 	// list of {ref, literal, negate}. Remove an entry once the schema says
 	// so itself: the generator then refuses it.
 	Matches []string `yaml:"matches,omitempty"`
+	// CreateKeys is an API path below /api/v1 that the provider POSTs to
+	// before it creates an object; the fields of the answer go into the
+	// create request. wg_tunnel uses wg/tunnel-key: Testudo makes the
+	// private key in the node's secret store and answers with the entry's
+	// name and the public key, so the key never leaves the node.
+	CreateKeys string `yaml:"create_keys,omitempty"`
+	// Computed lists top-level fields that CreateKeys supplies instead of
+	// the user. They are read back into state.
+	Computed []string `yaml:"computed,omitempty"`
 }
 
 // LoadKinds reads kinds.yaml.
@@ -171,6 +180,12 @@ type Kind struct {
 	Description string
 	Attrs       []*Attr
 	Conditions  []Condition
+	// Hidden are top-level x-secret fields that are readOnly: names of
+	// entries in the node's secret store. They never reach Terraform; an
+	// update sends the mask so that Testudo keeps them.
+	Hidden []string
+	// CreateKeys is KindConfig.CreateKeys.
+	CreateKeys string
 }
 
 // Type is the Terraform type of an attribute.
@@ -258,9 +273,12 @@ func Load(schemaPath string, kinds *KindsFile) ([]*Kind, error) {
 			return nil, fmt.Errorf("kind %s: %w", kc.Kind, err)
 		}
 		s := doc.Components.Schemas[schemaName]
-		b := &builder{kind: kc, schema: s, tfNames: tfNames, matches: map[string]bool{}, used: map[string]bool{}}
+		b := &builder{kind: kc, schema: s, tfNames: tfNames, matches: map[string]bool{}, used: map[string]bool{}, computed: map[string]bool{}}
 		for _, m := range kc.Matches {
 			b.matches[m] = true
+		}
+		for _, c := range kc.Computed {
+			b.computed[c] = true
 		}
 		k := &Kind{
 			XKind:       kc.Kind,
@@ -283,10 +301,78 @@ func Load(schemaPath string, kinds *KindsFile) ([]*Kind, error) {
 				return nil, fmt.Errorf("kind %s: matches lists %q, which is not an array field of %s", kc.Kind, m, schemaName)
 			}
 		}
+		for _, c := range kc.Computed {
+			if !b.used["computed:"+c] {
+				return nil, fmt.Errorf("kind %s: computed lists %q, which is not a top-level field of %s", kc.Kind, c, schemaName)
+			}
+		}
+		k.Hidden = b.hidden
+		if kc.CreateKeys != "" {
+			if err := checkCreateKeys(&doc, kc, k); err != nil {
+				return nil, fmt.Errorf("kind %s: %w", kc.Kind, err)
+			}
+			k.CreateKeys = kc.CreateKeys
+		} else if len(kc.Computed) > 0 {
+			return nil, fmt.Errorf("kind %s: computed needs create_keys, which supplies the values", kc.Kind)
+		}
 		k.Conditions = b.conditions
 		out = append(out, k)
 	}
 	return out, nil
+}
+
+// checkCreateKeys checks that kinds.yaml's create_keys names a POST path
+// whose answer holds only hidden and computed fields of the kind, so that
+// nothing it returns can reach state by another way.
+func checkCreateKeys(doc *openAPI, kc KindConfig, k *Kind) error {
+	ops, ok := doc.Paths["/api/v1/"+strings.Trim(kc.CreateKeys, "/")]
+	if !ok {
+		return fmt.Errorf("create_keys: no path /api/v1/%s", kc.CreateKeys)
+	}
+	raw, ok := ops["post"]
+	if !ok {
+		return fmt.Errorf("create_keys: /api/v1/%s has no POST", kc.CreateKeys)
+	}
+	var op struct {
+		Responses map[string]struct {
+			Content map[string]struct {
+				Schema struct {
+					Properties map[string]json.RawMessage `json:"properties"`
+				} `json:"schema"`
+			} `json:"content"`
+		} `json:"responses"`
+	}
+	if err := json.Unmarshal(raw, &op); err != nil {
+		return fmt.Errorf("create_keys: %w", err)
+	}
+	allowed := map[string]bool{}
+	for _, h := range k.Hidden {
+		allowed[h] = true
+	}
+	for _, c := range kc.Computed {
+		allowed[c] = true
+	}
+	var fields []string
+	for code, r := range op.Responses {
+		if !strings.HasPrefix(code, "2") {
+			continue
+		}
+		for _, c := range r.Content {
+			for f := range c.Schema.Properties {
+				fields = append(fields, f)
+			}
+		}
+	}
+	if len(fields) == 0 {
+		return fmt.Errorf("create_keys: /api/v1/%s answers no fields", kc.CreateKeys)
+	}
+	sort.Strings(fields)
+	for _, f := range fields {
+		if !allowed[f] {
+			return fmt.Errorf("create_keys: /api/v1/%s answers %q, which is neither a hidden secret nor listed under computed", kc.CreateKeys, f)
+		}
+	}
+	return nil
 }
 
 // pathSegment finds /api/v1/<segment>/{id} whose GET answers the schema.
@@ -321,6 +407,9 @@ type builder struct {
 	// matches are the fields kinds.yaml lists under matches; used records
 	// which of them the schema had.
 	matches, used map[string]bool
+	// computed are the fields kinds.yaml lists under computed.
+	computed map[string]bool
+	hidden   []string
 }
 
 // matchAttrs are the attributes of one Match entry.
@@ -377,6 +466,9 @@ func (b *builder) attrs(s *schemaNode, prefix string, top, readOnly bool, pathEx
 			return nil, err
 		}
 		out = append(out, a...)
+		if len(a) == 0 {
+			continue
+		}
 
 		for _, c := range []struct{ kind, val string }{
 			{"requiredIf", p.XRequiredIf}, {"requiredWith", p.XRequiredWith},
@@ -525,6 +617,13 @@ func (b *builder) attr(p *schemaNode, jsonName, name, where string, top, readOnl
 		a.Description += " " + b.refText(p.XRef)
 	}
 
+	if top && b.computed[jsonName] {
+		// Supplied by create_keys, not by the user.
+		b.used["computed:"+jsonName] = true
+		a.Computed, a.UseStateForUnknown = true, true
+		a.Description += " Set by Testudo when the object is created."
+		return []*Attr{a}, nil
+	}
 	switch {
 	case readOnly:
 		a.Computed = true
@@ -557,8 +656,18 @@ func (b *builder) attr(p *schemaNode, jsonName, name, where string, top, readOnl
 		a.Validators = append(a.Validators, b.validators(p, a)...)
 	}
 
+	if p.XSecret && readOnly {
+		// The name of an entry in the node's secret store (key_ref,
+		// preshared_ref) or a secret the server holds: it never reaches
+		// Terraform. Updates send the mask, so Testudo keeps it.
+		if !top || a.Type != TString {
+			return nil, fmt.Errorf("%s: a read-only x-secret is supported only as a top-level string", where)
+		}
+		b.hidden = append(b.hidden, jsonName)
+		return nil, nil
+	}
 	if p.XSecret {
-		if a.Type != TString || readOnly {
+		if a.Type != TString {
 			return nil, fmt.Errorf("%s: x-secret on a %s attribute is not supported", where, a.Type)
 		}
 		// Write-only: sent, never stored. <field>_wo_version tells
