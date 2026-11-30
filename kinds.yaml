@@ -82,3 +82,11 @@ kinds:
     rename: { provider: dns_provider } # "provider" is reserved by Terraform
   - kind: xdp_filter
   - kind: app_rule
+  # Group 6b of #9: load balancer and the certificate authority. certificate
+  # follows in its own change: its key material needs a conditional
+  # pre-create call (pki/issue or pki/import).
+  - kind: lb_backend_pool
+  - kind: lb_router
+  - kind: lb_service
+  - kind: middleware
+  - kind: certificate_authority
