@@ -62,4 +62,8 @@ jobs:
         with:
           go-version-file: go.mod
           cache: true
-      - run: go test -count=1 -race -timeout=5m ./...
+      # The resource unit tests run real Terraform against a fake API.
+      - uses: hashicorp/setup-terraform@v4
+        with:
+          terraform_wrapper: false
+      - run: go test -count=1 -race -timeout=10m ./...

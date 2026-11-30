@@ -1,0 +1,12 @@
+# The model kinds the generator (internal/gen) turns into resources and
+# data sources. Add a kind here, run `make generate`, and add acceptance
+# tests and examples for it.
+#
+#   kind:   the schema's x-kind in api/openapi.json
+#   name:   Terraform name without testudo_ (default: kind)
+#   plural: name of the list data source (default: the API path segment)
+#   rename: API field -> Terraform attribute, for names Terraform reserves
+kinds:
+  - kind: zone
+  - kind: alias
+  - kind: filter_rule

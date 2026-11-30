@@ -13,9 +13,6 @@ import (
 	"github.com/dateo/terraform-provider-testudo/internal/provider"
 )
 
-// Generate the provider documentation into docs/.
-//go:generate go tool tfplugindocs generate --provider-name testudo
-
 // version is set by goreleaser at build time.
 var version = "dev"
 

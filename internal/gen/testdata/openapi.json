@@ -1,0 +1,404 @@
+{
+ "components": {
+  "schemas": {
+   "Widget": {
+    "additionalProperties": false,
+    "properties": {
+     "at": {
+      "title": "At",
+      "type": "string",
+      "x-datetime": "15:04"
+     },
+     "backends": {
+      "items": {
+       "additionalProperties": false,
+       "properties": {
+        "address": {
+         "format": "ip",
+         "type": "string"
+        },
+        "weight": {
+         "default": 1,
+         "type": "integer"
+        }
+       },
+       "required": [
+        "address"
+       ],
+       "type": "object"
+      },
+      "maxItems": 16,
+      "title": "Backends",
+      "type": "array"
+     },
+     "created_at": {
+      "format": "date-time",
+      "readOnly": true,
+      "title": "Created",
+      "type": "string"
+     },
+     "enabled": {
+      "title": "Enabled",
+      "type": "boolean"
+     },
+     "gateway": {
+      "title": "Gateway",
+      "type": "string",
+      "x-required-without": "GatewayGroup"
+     },
+     "gateway_group": {
+      "title": "Gateway group",
+      "type": "string",
+      "x-excluded-with": "Gateway"
+     },
+     "health": {
+      "additionalProperties": false,
+      "properties": {
+       "path": {
+        "type": "string",
+        "x-required-if": "Type http"
+       },
+       "type": {
+        "enum": [
+         "tcp",
+         "http"
+        ],
+        "type": "string"
+       }
+      },
+      "title": "Health check",
+      "type": "object"
+     },
+     "id": {
+      "description": "The object's identifier.",
+      "format": "uuid",
+      "minLength": 1,
+      "readOnly": true,
+      "title": "ID",
+      "type": "string"
+     },
+     "labels": {
+      "additionalProperties": {
+       "type": "string"
+      },
+      "maxProperties": 32,
+      "title": "Labels",
+      "type": "object"
+     },
+     "made_with": {
+      "additionalProperties": false,
+      "properties": {
+       "id": {
+        "format": "uuid",
+        "type": "string"
+       },
+       "kind": {
+        "maxLength": 64,
+        "type": "string"
+       }
+      },
+      "readOnly": true,
+      "required": [
+       "id",
+       "kind"
+      ],
+      "title": "Made with",
+      "type": "object"
+     },
+     "mail_from": {
+      "title": "From",
+      "type": "string",
+      "x-required-with": "MailTo"
+     },
+     "mail_to": {
+      "title": "To",
+      "type": "string"
+     },
+     "members": {
+      "items": {
+       "format": "uuid",
+       "type": "string",
+       "x-ref": "widget|zone"
+      },
+      "maxItems": 8,
+      "title": "Members",
+      "type": "array",
+      "x-role": "includes"
+     },
+     "mode": {
+      "description": "How it works.",
+      "enum": [
+       "simple",
+       "url"
+      ],
+      "minLength": 1,
+      "title": "Mode",
+      "type": "string"
+     },
+     "name": {
+      "description": "Unique per type.",
+      "minLength": 1,
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,62}$",
+      "title": "Name",
+      "type": "string",
+      "x-rule": "objname"
+     },
+     "overrides": {
+      "items": {
+       "additionalProperties": false,
+       "properties": {
+        "scope": {
+         "minLength": 1,
+         "not": {
+          "const": "global"
+         },
+         "pattern": "^(global|(site|node):[0-9a-f-]{36})$",
+         "title": "Applies to",
+         "type": "string",
+         "x-rule": "scope"
+        },
+        "values": {
+         "description": "The fields replaced there.",
+         "minProperties": 1,
+         "title": "Values",
+         "type": "object"
+        }
+       },
+       "required": [
+        "scope",
+        "values"
+       ],
+       "type": "object"
+      },
+      "title": "Overrides",
+      "type": "array"
+     },
+     "owner_email": {
+      "format": "email",
+      "title": "Owner e-mail",
+      "type": "string",
+      "x-sensitive": "personal"
+     },
+     "password": {
+      "format": "password",
+      "maxLength": 128,
+      "title": "Password",
+      "type": "string",
+      "x-secret": true,
+      "x-sensitive": "secret"
+     },
+     "port": {
+      "maximum": 65535,
+      "minimum": 1,
+      "title": "Port",
+      "type": "integer"
+     },
+     "ports": {
+      "items": {
+       "maximum": 65535,
+       "minimum": 1,
+       "type": "integer"
+      },
+      "title": "Ports",
+      "type": "array"
+     },
+     "scope": {
+      "description": "Global or one site or one node.",
+      "minLength": 1,
+      "pattern": "^(global|(site|node):[0-9a-f-]{36})$",
+      "title": "Scope",
+      "type": "string",
+      "x-rule": "scope"
+     },
+     "starts_at": {
+      "format": "date-time",
+      "title": "Starts",
+      "type": "string"
+     },
+     "tags": {
+      "items": {
+       "enum": [
+        "a",
+        "b"
+       ],
+       "type": "string"
+      },
+      "maxItems": 4,
+      "minItems": 1,
+      "title": "Tags",
+      "type": "array"
+     },
+     "timeout": {
+      "pattern": "^([0-9]+(\\.[0-9]+)?(ms|s|m|h))+$",
+      "title": "Timeout",
+      "type": "string",
+      "x-rule": "duration",
+      "x-unit": "s"
+     },
+     "updated_at": {
+      "format": "date-time",
+      "readOnly": true,
+      "title": "Updated",
+      "type": "string"
+     },
+     "url": {
+      "format": "uri",
+      "title": "URL",
+      "type": "string",
+      "x-required-if": "Mode url"
+     },
+     "version": {
+      "minimum": 0,
+      "readOnly": true,
+      "title": "Version",
+      "type": "integer"
+     },
+     "weight": {
+      "maximum": 1,
+      "minimum": 0,
+      "title": "Weight",
+      "type": "number",
+      "x-unit": "percent"
+     },
+     "zone": {
+      "format": "uuid",
+      "title": "Zone",
+      "type": "string",
+      "x-ref": "zone",
+      "x-role": "in"
+     }
+    },
+    "required": [
+     "id",
+     "name",
+     "scope",
+     "mode"
+    ],
+    "type": "object",
+    "x-kind": "widget",
+    "x-menu": "test/widgets",
+    "x-scopes": [
+     "global",
+     "site"
+    ]
+   },
+   "Zone": {
+    "additionalProperties": false,
+    "properties": {
+     "id": {
+      "readOnly": true,
+      "type": "string"
+     },
+     "name": {
+      "minLength": 1,
+      "type": "string"
+     },
+     "scope": {
+      "description": "Global or one site or one node.",
+      "minLength": 1,
+      "pattern": "^(global|(site|node):[0-9a-f-]{36})$",
+      "title": "Scope",
+      "type": "string",
+      "x-rule": "scope"
+     },
+     "version": {
+      "readOnly": true,
+      "type": "integer"
+     }
+    },
+    "required": [
+     "id",
+     "name",
+     "scope"
+    ],
+    "type": "object",
+    "x-kind": "zone",
+    "x-scopes": [
+     "site",
+     "node"
+    ]
+   }
+  }
+ },
+ "openapi": "3.1.0",
+ "paths": {
+  "/api/v1/widgets": {
+   "get": {
+    "responses": {}
+   },
+   "post": {
+    "responses": {}
+   }
+  },
+  "/api/v1/widgets/{id}": {
+   "delete": {
+    "responses": {}
+   },
+   "get": {
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Widget"
+        }
+       }
+      }
+     }
+    }
+   },
+   "put": {
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Widget"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/zones": {
+   "get": {
+    "responses": {}
+   },
+   "post": {
+    "responses": {}
+   }
+  },
+  "/api/v1/zones/{id}": {
+   "delete": {
+    "responses": {}
+   },
+   "get": {
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Zone"
+        }
+       }
+      }
+     }
+    }
+   },
+   "put": {
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Zone"
+        }
+       }
+      }
+     }
+    }
+   }
+  }
+ }
+}

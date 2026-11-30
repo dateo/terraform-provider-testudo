@@ -4,6 +4,7 @@
 package client
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"fmt"
@@ -63,17 +64,30 @@ func (c *Client) Objects(segment string) *Objects {
 
 func (o *Objects) item(id string) string { return o.path + "/" + url.PathEscape(id) }
 
-// List returns every object of the kind the token may see.
-func (o *Objects) List(ctx context.Context) ([]Object, error) {
-	resp, err := o.c.do(ctx, request{method: http.MethodGet, path: o.path})
+// List returns every object of the kind the token may see. A non-empty q
+// filters with the console's query terms (?q=).
+func (o *Objects) List(ctx context.Context, q string) ([]Object, error) {
+	req := request{method: http.MethodGet, path: o.path}
+	if q != "" {
+		req.query = url.Values{"q": {q}}
+	}
+	resp, err := o.c.do(ctx, req)
 	if err != nil {
 		return nil, err
 	}
 	var out []Object
-	if err := json.Unmarshal(resp.body, &out); err != nil {
+	if err := decodeJSON(resp.body, &out); err != nil {
 		return nil, fmt.Errorf("decoding %s: %w", o.path, err)
 	}
 	return out, nil
+}
+
+// decodeJSON decodes numbers as json.Number, so that integers keep every
+// digit.
+func decodeJSON(data []byte, v any) error {
+	dec := json.NewDecoder(bytes.NewReader(data))
+	dec.UseNumber()
+	return dec.Decode(v)
 }
 
 // Get returns one object and its version.
@@ -124,7 +138,7 @@ func (o *Objects) Delete(ctx context.Context, id string, ifMatch Version) (Write
 
 func decodeObject(path string, resp *response) (Object, Version, error) {
 	var out Object
-	if err := json.Unmarshal(resp.body, &out); err != nil {
+	if err := decodeJSON(resp.body, &out); err != nil {
 		return nil, 0, fmt.Errorf("decoding %s: %w", path, err)
 	}
 	v, err := ParseETag(resp.header.Get("ETag"))

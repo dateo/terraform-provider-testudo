@@ -12,7 +12,7 @@ install:
 	go install .
 
 test:
-	go test -count=1 -race -timeout=5m ./... $(TESTARGS)
+	go test -count=1 -race -timeout=10m ./... $(TESTARGS)
 
 # Acceptance tests run against a live Testudo; see scripts/testenv.sh.
 testacc:
@@ -27,9 +27,9 @@ fmt:
 generate:
 	go generate ./...
 
-# tfplugindocs runs as a go:generate directive in main.go.
-docs:
-	go generate .
+# The generator and tfplugindocs run as go:generate directives in
+# internal/provider/generate.go.
+docs: generate
 
 # Fails when go.mod/go.sum or generated files (docs, generated resources)
 # are not up to date. Run it on a clean working tree.

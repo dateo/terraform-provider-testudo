@@ -502,7 +502,7 @@ func TestListAndPathEscaping(t *testing.T) {
 			writeProblem(w, 404, `{"error":"not_found","message":"x"}`)
 		}
 	})
-	objs, err := c.Objects("/zones/").List(context.Background())
+	objs, err := c.Objects("/zones/").List(context.Background(), "")
 	if err != nil || len(objs) != 2 {
 		t.Fatalf("list %v, %v", objs, err)
 	}
