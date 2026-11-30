@@ -111,3 +111,34 @@ func TestProviderServesGeneratedKinds(t *testing.T) {
 		}
 	}
 }
+
+// secretNames are API fields that hold or name secrets. None may be a
+// Terraform attribute: Testudo's secrets rule keeps private and preshared
+// keys out of state.
+var secretNames = []string{"key_ref", "preshared_ref", "psk", "private_key", "preshared_key"}
+
+// TestNoSecretInAnySchema checks every generated kind: its hidden fields
+// and the names above are no attribute of the resource or data sources.
+func TestNoSecretInAnySchema(t *testing.T) {
+	t.Parallel()
+	var walk func(kind string, attrs []*attrSpec, forbidden map[string]bool)
+	walk = func(kind string, attrs []*attrSpec, forbidden map[string]bool) {
+		for _, a := range attrs {
+			if forbidden[a.JSON] && !a.WriteOnly {
+				t.Errorf("%s: %s is an attribute that reaches state", kind, a.Name)
+			}
+			walk(kind, a.Attrs, forbidden)
+		}
+	}
+	for _, newRes := range generatedResources {
+		r := newRes().(*objectResource) //nolint:forcetypeassert // all generated resources are objectResources
+		forbidden := map[string]bool{}
+		for _, n := range secretNames {
+			forbidden[n] = true
+		}
+		for _, h := range r.kind.Hidden {
+			forbidden[h] = true
+		}
+		walk(r.kind.TypeName, r.kind.Attrs, forbidden)
+	}
+}

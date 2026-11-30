@@ -30,3 +30,11 @@ kinds:
   - kind: policy_route
   - kind: vrf
   - kind: gateway
+  # Group 3 of #9: WireGuard and IPsec. Private and preshared keys never
+  # reach Terraform: key_ref, preshared_ref and psk are hidden (masked on
+  # update), and a tunnel's key is made on the node by wg/tunnel-key.
+  - kind: wg_tunnel
+    create_keys: wg/tunnel-key
+    computed: [public_key]
+  - kind: wg_peer
+  - kind: ipsec_tunnel

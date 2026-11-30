@@ -184,6 +184,20 @@ func TestMapping(t *testing.T) {
 		t.Fatal(err)
 	}
 
+	// A read-only secret is hidden: no attribute, listed for masking.
+	for _, a := range w.Attrs {
+		if a.JSON == "key_ref" {
+			t.Errorf("key_ref became attribute %s", a.Name)
+		}
+	}
+	if strings.Join(w.Hidden, ",") != "key_ref" || w.CreateKeys != "widget-key" {
+		t.Errorf("hidden %v, create_keys %q", w.Hidden, w.CreateKeys)
+	}
+	// A computed field is set by create_keys: computed, kept, no input.
+	if pk := attr(w.Attrs, "pubkey"); !pk.Computed || pk.Required || pk.Optional || !pk.UseStateForUnknown {
+		t.Errorf("pubkey %+v", pk)
+	}
+
 	// A kind whose scopes exclude global needs scope set.
 	if s := attr(z.Attrs, "scope"); !s.Required || s.Default != "" {
 		t.Errorf("scope without global: %+v", s)
@@ -235,6 +249,7 @@ func TestRejectsUnknownConstructs(t *testing.T) {
 		"new extension":      {`{"type":"string","x-new":true}`, "unsupported schema keywords [x-new]"},
 		"type list":          {`{"type":["string","null"]}`, "unsupported type"},
 		"secret int":         {`{"type":"integer","x-secret":true}`, "x-secret on a tInt64"},
+		"hidden nested":      {`{"type":"object","properties":{"k":{"type":"string","readOnly":true,"x-secret":true}}}`, "read-only x-secret is supported only as a top-level string"},
 		"bad condition":      {`{"type":"string","x-required-if":"Nope x"}`, `names field "Nope"`},
 		"free-form array":    {`{"type":"array","items":{"type":"object"}}`, "array of free-form objects"},
 		"array w/o items":    {`{"type":"array"}`, "array without items"},
@@ -273,6 +288,26 @@ func TestMatchesOverride(t *testing.T) {
 		"unknown field": {"nope", `matches lists "nope"`},
 	} {
 		kf := &KindsFile{Kinds: []KindConfig{{Kind: "widget", Matches: []string{tc.field}}, {Kind: "zone"}}}
+		if _, err := Load("testdata/openapi.json", kf); err == nil || !strings.Contains(err.Error(), tc.want) {
+			t.Errorf("%s: err = %v, want %q", name, err, tc.want)
+		}
+	}
+}
+
+// TestCreateKeysChecks: create_keys must name a POST whose answer holds
+// only hidden and computed fields, so no secret it returns reaches state.
+func TestCreateKeysChecks(t *testing.T) {
+	for name, tc := range map[string]struct {
+		kc   KindConfig
+		want string
+	}{
+		"answer leaks a field": {KindConfig{Kind: "widget", CreateKeys: "leaky-key", Computed: []string{"pubkey"}},
+			`answers "private_key", which is neither a hidden secret nor listed under computed`},
+		"no such path":     {KindConfig{Kind: "widget", CreateKeys: "nope", Computed: []string{"pubkey"}}, "no path /api/v1/nope"},
+		"computed alone":   {KindConfig{Kind: "widget", Computed: []string{"pubkey"}}, "computed needs create_keys"},
+		"computed unknown": {KindConfig{Kind: "widget", CreateKeys: "widget-key", Computed: []string{"pubkey", "nope"}}, `computed lists "nope"`},
+	} {
+		kf := &KindsFile{Kinds: []KindConfig{tc.kc, {Kind: "zone"}}}
 		if _, err := Load("testdata/openapi.json", kf); err == nil || !strings.Contains(err.Error(), tc.want) {
 			t.Errorf("%s: err = %v, want %q", name, err, tc.want)
 		}

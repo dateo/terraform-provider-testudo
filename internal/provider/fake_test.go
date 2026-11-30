@@ -48,6 +48,14 @@ var fakeKinds = map[string]string{"zones": "zone", "aliases": "alias", "filter-r
 // reference and always answers with objects ({"ref": ...}).
 var fakeMatchFields = []string{"from_addresses", "to_addresses", "services"}
 
+// fakeSecretFields are secrets Testudo holds: it answers with the mask, keeps
+// the stored value when an update sends the mask, and clears it when an
+// update leaves it out (model.KeepMaskedSecrets).
+var fakeSecretFields = []string{"key_ref", "preshared_ref", "psk"}
+
+// fakeTunnelKey is what POST /wg/tunnel-key answers in the fake.
+const fakeTunnelKeyRef, fakeTunnelPublicKey = "wg-key-fake-1", "xTIBA5rboUvnH4htodjb6e697QjLERt1NAB4mZqp8Dg="
+
 // fakeRefFields are reference fields, for in_use on delete.
 var fakeRefFields = []string{"from_zones", "to_zones", "members", "from_addresses", "to_addresses"}
 
@@ -70,6 +78,10 @@ func (f *fakeAPI) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			pend = map[string]any{"index": f.pending, "actor": "terraform", "deadline": time.Now().Add(time.Minute).Format(time.RFC3339)}
 		}
 		_ = json.NewEncoder(w).Encode(map[string]any{"index": f.index, "pending": pend})
+		return
+	case p == "wg/tunnel-key" && r.Method == http.MethodPost:
+		w.WriteHeader(http.StatusCreated)
+		_ = json.NewEncoder(w).Encode(map[string]string{"key_ref": fakeTunnelKeyRef, "public_key": fakeTunnelPublicKey})
 		return
 	case p == "apply/confirm":
 		if f.pending == 0 {
@@ -98,7 +110,7 @@ func (f *fakeAPI) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		q := r.URL.Query().Get("q")
 		for _, o := range objs {
 			if q == "" || strings.Contains(q, fmt.Sprint(o["name"])) {
-				out = append(out, o)
+				out = append(out, masked(o))
 			}
 		}
 		_ = json.NewEncoder(w).Encode(out)
@@ -138,6 +150,17 @@ func (f *fakeAPI) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			_, _ = w.Write(b)
 			return
 		}
+		if seg == "credentials" {
+			// The value is write-only: Testudo keeps it in the secret
+			// store and the object only says that it is set.
+			if v, ok := in["value"].(string); ok && v != "" {
+				in["value_set"] = true
+			}
+			delete(in, "value")
+		}
+		if f.scopeProblem(w, seg, in) || f.groupProblem(w, seg, in) {
+			return
+		}
 		now := time.Now().UTC().Format(time.RFC3339)
 		in["version"], in["created_at"], in["updated_at"], in["created_by"] = 1, now, now, "terraform"
 		objs[id] = f.store(in)
@@ -155,6 +178,14 @@ func (f *fakeAPI) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		}
 		var in map[string]any
 		_ = json.NewDecoder(r.Body).Decode(&in)
+		for _, f := range fakeSecretFields {
+			if in[f] == "********" {
+				in[f] = cur[f]
+			}
+		}
+		if f.scopeProblem(w, seg, in) || f.groupProblem(w, seg, in) {
+			return
+		}
 		in["version"] = toInt(cur["version"]) + 1
 		in["created_at"], in["created_by"] = cur["created_at"], cur["created_by"]
 		in["updated_at"] = time.Now().UTC().Format(time.RFC3339)
@@ -184,6 +215,47 @@ func (f *fakeAPI) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	default:
 		problem(w, 405, "bad_request", "method")
 	}
+}
+
+// scopeProblem answers 422 inconsistent, as Testudo's checks do, when a
+// scope names a site or node the model does not hold.
+func (f *fakeAPI) scopeProblem(w http.ResponseWriter, kind string, in map[string]any) bool {
+	scope, _ := in["scope"].(string)
+	seg := map[string]string{"node": "cluster-nodes", "site": "sites"}
+	level, id, ok := strings.Cut(scope, ":")
+	if !ok || seg[level] == "" {
+		return false
+	}
+	if _, exists := f.objects[seg[level]][id]; exists {
+		return false
+	}
+	ref := map[string]string{"node": "cluster_node", "site": "site"}[level]
+	msg := fmt.Sprintf("references %s %s, which does not exist", ref, id)
+	b, _ := json.Marshal(map[string]any{"error": "inconsistent", "message": "model is inconsistent: " + msg,
+		"problems": []any{map[string]any{"kind": kind, "id": in["id"], "name": in["name"], "field": "scope", "message": msg}}})
+	w.WriteHeader(422)
+	_, _ = w.Write(b)
+	return true
+}
+
+// groupProblem answers 422 inconsistent, as Testudo does, when a route or
+// policy route names a gateway group no gateway belongs to.
+func (f *fakeAPI) groupProblem(w http.ResponseWriter, kind string, in map[string]any) bool {
+	group, _ := in["gateway_group"].(string)
+	if group == "" || (kind != "routes" && kind != "policy-routes") {
+		return false
+	}
+	for _, g := range f.objects["gateways"] {
+		if g["group"] == group {
+			return false
+		}
+	}
+	msg := fmt.Sprintf("no gateway belongs to group %q", group)
+	b, _ := json.Marshal(map[string]any{"error": "inconsistent", "message": "model is inconsistent: " + msg,
+		"problems": []any{map[string]any{"kind": kind, "id": in["id"], "name": in["name"], "field": "gateway_group", "message": msg}}})
+	w.WriteHeader(422)
+	_, _ = w.Write(b)
+	return true
 }
 
 // store drops zero values, as the server's omitempty does, and turns Match
@@ -256,7 +328,45 @@ func (f *fakeAPI) commit(w http.ResponseWriter) {
 func (f *fakeAPI) answer(w http.ResponseWriter, status int, o map[string]any) {
 	w.Header().Set("ETag", fmt.Sprintf(`"%d"`, toInt(o["version"])))
 	w.WriteHeader(status)
-	_ = json.NewEncoder(w).Encode(o)
+	_ = json.NewEncoder(w).Encode(masked(o))
+}
+
+// masked is an object as Testudo answers it: secrets replaced by the mask.
+func masked(o map[string]any) map[string]any {
+	out := make(map[string]any, len(o))
+	for k, v := range o {
+		out[k] = v
+	}
+	for _, f := range fakeSecretFields {
+		if s, ok := out[f].(string); ok && s != "" {
+			out[f] = "********"
+		}
+	}
+	return out
+}
+
+// stored returns the object of seg named name as the fake holds it,
+// secrets included.
+func (f *fakeAPI) stored(seg, name string) map[string]any {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	for _, o := range f.objects[seg] {
+		if o["name"] == name {
+			return o
+		}
+	}
+	return nil
+}
+
+// addNode puts a cluster node into the fake's model, for objects scoped to
+// it.
+func (f *fakeAPI) addNode(id string) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	if f.objects["cluster-nodes"] == nil {
+		f.objects["cluster-nodes"] = map[string]map[string]any{}
+	}
+	f.objects["cluster-nodes"][id] = map[string]any{"id": id, "name": "node-" + id[:8], "version": 1, "scope": "global"}
 }
 
 // edit changes an object behind Terraform's back.

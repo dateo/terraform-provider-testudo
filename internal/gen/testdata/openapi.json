@@ -77,6 +77,15 @@
       "title": "ID",
       "type": "string"
      },
+     "key_ref": {
+      "description": "The entry of the node's secret store.",
+      "format": "password",
+      "readOnly": true,
+      "title": "Key entry",
+      "type": "string",
+      "x-secret": true,
+      "x-sensitive": "secret"
+     },
      "labels": {
       "additionalProperties": {
        "type": "string"
@@ -202,6 +211,13 @@
       "title": "Ports",
       "type": "array"
      },
+     "pubkey": {
+      "description": "The public key.",
+      "minLength": 1,
+      "pattern": "^[A-Za-z0-9+/]{43}=$",
+      "title": "Public key",
+      "type": "string"
+     },
      "scope": {
       "description": "Global or one site or one node.",
       "minLength": 1,
@@ -280,9 +296,10 @@
     },
     "required": [
      "id",
+     "mode",
      "name",
-     "scope",
-     "mode"
+     "pubkey",
+     "scope"
     ],
     "type": "object",
     "x-kind": "widget",
@@ -332,6 +349,52 @@
  },
  "openapi": "3.1.0",
  "paths": {
+  "/api/v1/leaky-key": {
+   "post": {
+    "responses": {
+     "201": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "properties": {
+          "key_ref": {
+           "type": "string"
+          },
+          "private_key": {
+           "type": "string"
+          }
+         },
+         "type": "object"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/widget-key": {
+   "post": {
+    "responses": {
+     "201": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "properties": {
+          "key_ref": {
+           "type": "string"
+          },
+          "pubkey": {
+           "type": "string"
+          }
+         },
+         "type": "object"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
   "/api/v1/widgets": {
    "get": {
     "responses": {}

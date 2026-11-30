@@ -203,7 +203,14 @@ func EmitKind(k *Kind) ([]byte, error) {
 	e.p("// %s is the %s kind (schema %s, /api/v1/%s).\n", spec, k.XKind, k.Schema, k.Path)
 	e.p("var %s = &kindSpec{\n\tTypeName: %q,\n\tPluralName: %q,\n\tPath: %q,\n\tLabel: %q,\n\tAttrs: ", spec, k.TFName, k.Plural, k.Path, k.Label)
 	e.specAttrs(k.Attrs)
-	e.p(",\n}\n\n")
+	e.p(",\n")
+	if len(k.Hidden) > 0 {
+		e.p("\tHidden: []string{%s},\n", strings.Join(goQuoteAll(k.Hidden), ", "))
+	}
+	if k.CreateKeys != "" {
+		e.p("\tCreateKeys: %q,\n", k.CreateKeys)
+	}
+	e.p("}\n\n")
 
 	e.p("func new%sResource() resource.Resource {\n\treturn &objectResource{kind: %s, schema: %sResourceSchema, validators: %sConfigValidators}\n}\n\n", g, spec, lowerFirst(g), lowerFirst(g))
 	e.p("func new%sDataSource() datasource.DataSource {\n\treturn &objectDataSource{kind: %s, schema: %sDataSourceSchema}\n}\n\n", g, spec, lowerFirst(g))
@@ -273,6 +280,12 @@ func resourceDescription(k *Kind) string {
 	d := fmt.Sprintf("Manages a Testudo %s (`/api/v1/%s`).", k.Label, k.Path)
 	if k.Description != "" {
 		d += " " + k.Description
+	}
+	if k.CreateKeys != "" {
+		d += fmt.Sprintf(" On create, the provider has Testudo make the key material (`POST /api/v1/%s`): the secret part stays in the node's secret store and never reaches Terraform.", k.CreateKeys)
+	}
+	if len(k.Hidden) > 0 {
+		d += fmt.Sprintf(" Secrets Testudo holds for this object (%s) are not attributes and never reach state; updates leave them as they are.", strings.Join(quoteAll(k.Hidden), ", "))
 	}
 	return d + "\n\nEvery change is applied in Testudo right away and confirmed by the provider (commit-confirm); see the commit-confirm guide. Import by id."
 }

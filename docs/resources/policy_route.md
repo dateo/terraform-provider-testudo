@@ -22,7 +22,7 @@ resource "testudo_policy_route" "marked" {
   name          = "marked-traffic"
   mark          = 42
   table         = 200
-  gateway_group = "internet"
+  gateway_group = testudo_gateway.isp_a.group
   enabled       = true
 }
 ```

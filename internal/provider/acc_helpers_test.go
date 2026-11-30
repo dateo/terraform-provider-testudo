@@ -67,6 +67,9 @@ var accKinds = map[string]string{
 	"testudo_policy_route":    "policy-routes",
 	"testudo_vrf":             "vrfs",
 	"testudo_gateway":         "gateways",
+	"testudo_wg_tunnel":       "wg-tunnels",
+	"testudo_wg_peer":         "wg-peers",
+	"testudo_ipsec_tunnel":    "ipsec-tunnels",
 }
 
 // accCheckDestroyed checks that every testudo resource of the last state is

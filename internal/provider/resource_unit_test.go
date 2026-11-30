@@ -6,6 +6,7 @@ package provider
 import (
 	"fmt"
 	"regexp"
+	"strings"
 	"testing"
 
 	"github.com/hashicorp/terraform-plugin-testing/helper/resource"
@@ -306,6 +307,112 @@ resource "testudo_filter_rule" "r" {
 				ImportState:             true,
 				ImportStateVerify:       true,
 				ImportStateVerifyIgnore: []string{"timeouts"},
+			},
+		},
+	})
+}
+
+// accCheckNoSecretsInState fails when any attribute of any resource holds a
+// secret value, the mask, or a secret field.
+func accCheckNoSecretsInState(values ...string) resource.TestCheckFunc {
+	return func(s *terraform.State) error {
+		for name, rs := range s.RootModule().Resources {
+			for k, v := range rs.Primary.Attributes {
+				for _, n := range secretNames {
+					if k == n || strings.HasPrefix(k, n+".") {
+						return fmt.Errorf("%s: state has the secret field %s", name, k)
+					}
+				}
+				if v == secretMask {
+					return fmt.Errorf("%s: %s holds the secret mask", name, k)
+				}
+				for _, sv := range values {
+					if sv != "" && strings.Contains(v, sv) {
+						return fmt.Errorf("%s: %s holds a secret value", name, k)
+					}
+				}
+			}
+		}
+		return nil
+	}
+}
+
+// TestUnitWireGuardSecrets: a tunnel gets its key from wg/tunnel-key (the
+// private key stays on the node), its public key reaches state, and its
+// key_ref does not. Updates send the mask, so Testudo keeps the tunnel's
+// key and a peer's preshared key set in the console.
+func TestUnitWireGuardSecrets(t *testing.T) {
+	api, srv := newFakeAPI(t)
+	api.addNode("00000000-0000-4000-8000-000000000001")
+	cfg := func(port int, keepalive int) string {
+		return fakeProviderBlock(srv.URL) + fmt.Sprintf(`
+resource "testudo_zone" "vpn" {
+  name           = "vpn"
+  default_action = "drop"
+}
+
+resource "testudo_wg_tunnel" "t" {
+  name        = "wg0"
+  device      = "wg0"
+  scope       = "node:00000000-0000-4000-8000-000000000001"
+  mode        = "road_warrior"
+  zone        = testudo_zone.vpn.id
+  addresses   = ["10.99.0.1/24"]
+  listen_port = %d
+}
+
+resource "testudo_wg_peer" "p" {
+  name        = "laptop"
+  tunnel      = testudo_wg_tunnel.t.id
+  public_key  = "yAnz5TF+lXXJte14tji3zlMNq+hd2rYUIgJBgB3fBmk="
+  allowed_ips = ["10.99.0.10/32"]
+  keepalive   = %d
+}
+`, port, keepalive)
+	}
+	resource.UnitTest(t, resource.TestCase{
+		ProtoV6ProviderFactories: testAccProtoV6ProviderFactories,
+		Steps: []resource.TestStep{
+			{
+				Config: cfg(51820, 0),
+				Check: resource.ComposeAggregateTestCheckFunc(
+					resource.TestCheckResourceAttr("testudo_wg_tunnel.t", "public_key", fakeTunnelPublicKey),
+					accCheckNoSecretsInState(fakeTunnelKeyRef),
+					func(*terraform.State) error {
+						if got := api.stored("wg-tunnels", "wg0")["key_ref"]; got != fakeTunnelKeyRef {
+							return fmt.Errorf("the tunnel was created with key_ref %v", got)
+						}
+						return nil
+					},
+				),
+			},
+			{
+				ResourceName:            "testudo_wg_tunnel.t",
+				ImportState:             true,
+				ImportStateVerify:       true,
+				ImportStateVerifyIgnore: []string{"timeouts"},
+			},
+			{
+				// Someone sets a preshared key for the peer in the console;
+				// then both objects change in Terraform.
+				PreConfig: func() {
+					api.edit("wg-peers", "laptop", func(o map[string]any) { o["preshared_ref"] = "wg-psk-console" })
+				},
+				Config: cfg(51821, 25),
+				Check: resource.ComposeAggregateTestCheckFunc(
+					resource.TestCheckResourceAttr("testudo_wg_tunnel.t", "listen_port", "51821"),
+					resource.TestCheckResourceAttr("testudo_wg_tunnel.t", "public_key", fakeTunnelPublicKey),
+					accCheckNoSecretsInState(fakeTunnelKeyRef, "wg-psk-console"),
+					func(*terraform.State) error {
+						if got := api.stored("wg-tunnels", "wg0")["key_ref"]; got != fakeTunnelKeyRef {
+							return fmt.Errorf("the update lost the tunnel's key: key_ref is %v", got)
+						}
+						if got := api.stored("wg-peers", "laptop")["preshared_ref"]; got != "wg-psk-console" {
+							return fmt.Errorf("the update lost the peer's preshared key: preshared_ref is %v", got)
+						}
+						return nil
+					},
+				),
 			},
 		},
 	})

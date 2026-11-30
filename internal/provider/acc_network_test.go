@@ -5,27 +5,63 @@ package provider
 
 import (
 	"fmt"
+	"os"
 	"regexp"
 	"testing"
 
-	"github.com/google/uuid"
 	"github.com/hashicorp/terraform-plugin-testing/helper/acctest"
 	"github.com/hashicorp/terraform-plugin-testing/helper/resource"
+
+	"github.com/dateo/terraform-provider-testudo/internal/client"
 )
 
 // Acceptance tests for group 2 of #9: network (interface, vlan, bond,
 // bridge, vrf, gateway, route, policy_route).
 //
 // Every object here is scoped to a node that is not the test target
-// (accForeignNode). Testudo stores and validates them through the real API,
-// which is what the provider is responsible for, but applies none of them:
-// a stage only applies what is scoped to its own node (model.AppliesTo).
-// Nothing reaches the test container's links, and no VRF device makes the
-// host load its vrf module. Applying network configuration is covered by
-// Testudo's own namespace tests.
+// (accForeignNode): a site and a cluster node made for the test. Testudo
+// stores and validates the objects through the real API, which is what the
+// provider is responsible for, but applies none of them: a stage only
+// applies what is scoped to its own node (model.AppliesTo). Nothing reaches
+// the test container's links, and no VRF device makes the host load its vrf
+// module. Applying network configuration is covered by Testudo's own
+// namespace tests.
 
-// accForeignNode is the scope of a node that does not exist.
-func accForeignNode() string { return "node:" + uuid.NewString() }
+// accForeignNode makes a site and a cluster node for one test, through the
+// API, and returns the node's scope ("node:<id>"). Testudo refuses a scope
+// that names a node it does not know, so the node has to exist; it is
+// nobody's: its name matches no cluster member, and its address is from
+// TEST-NET. Both are deleted after the test.
+//
+// It skips the test on a target that has cluster nodes of its own (a real
+// cluster such as a lab pair): a node added there could take part in its
+// fabric. scripts/testenv.sh starts a standalone target.
+func accForeignNode(t *testing.T) string {
+	t.Helper()
+	if os.Getenv(resource.EnvTfAcc) == "" {
+		t.Skipf("acceptance tests run with %s=1", resource.EnvTfAcc)
+	}
+	testAccPreCheck(t)
+	ctx, cancel := accCtx()
+	defer cancel()
+	nodes, err := accClient(t).Objects("cluster-nodes").List(ctx, "")
+	if err != nil {
+		t.Fatalf("listing cluster nodes: %v", err)
+	}
+	if len(nodes) > 0 {
+		t.Skipf("the target has %d cluster node(s): this test adds a node of its own and needs a standalone target (scripts/testenv.sh)", len(nodes))
+	}
+	name := accName("node")
+	site := accCreate(t, "sites", client.Object{"name": accName("site"), "scope": "global", "location": "terraform acceptance test"})
+	node := accCreate(t, "cluster-nodes", client.Object{
+		"name": name, "hostname": name + ".invalid", "address": "192.0.2.250", "site": site, "scope": "global",
+	})
+	t.Cleanup(func() {
+		accDelete(t, "cluster-nodes", node)
+		accDelete(t, "sites", site)
+	})
+	return "node:" + node
+}
 
 // accDevice is a short device name: kernel names have at most 15
 // characters, and so do VRF names, which become devices.
@@ -34,7 +70,7 @@ func accDevice(prefix string) string {
 }
 
 func TestAccInterface(t *testing.T) {
-	node, dev, zone := accForeignNode(), accDevice("tf"), accName("zone")
+	node, dev, zone := accForeignNode(t), accDevice("tf"), accName("zone")
 	cfg := func(mtu int, addresses string) string {
 		return accConfig(fmt.Sprintf(`
 resource "testudo_zone" "z" {
@@ -72,7 +108,7 @@ resource "testudo_interface" "i" {
 // TestAccLinks covers the links Testudo builds from interfaces: a bond of
 // two, a bridge over one, and a VLAN on one.
 func TestAccLinks(t *testing.T) {
-	node := accForeignNode()
+	node := accForeignNode(t)
 	m0, m1, port, parent := accDevice("tm"), accDevice("tm"), accDevice("tp"), accDevice("tv")
 	bond, br, vlan := accDevice("bo"), accDevice("br"), accDevice("vl")
 	cfg := func(vid int, miimon int) string {
@@ -160,9 +196,11 @@ resource "testudo_vlan" "v" {
 
 // TestAccRouting covers a VRF with an interface in it, a gateway on that
 // interface, a route through the gateway, one through a gateway group, and
-// a policy route.
+// a policy route. The group is named through the gateway's attribute:
+// Testudo refuses a group no gateway belongs to yet, and the reference
+// makes Terraform create the gateway first.
 func TestAccRouting(t *testing.T) {
-	node := accForeignNode()
+	node := accForeignNode(t)
 	vrf, dev, gw, r1, r2, pr := accDevice("vr"), accDevice("tr"), accName("gw"), accName("r1"), accName("r2"), accName("pr")
 	cfg := func(metric int) string {
 		return accConfig(fmt.Sprintf(`
@@ -213,7 +251,7 @@ resource "testudo_route" "via_group" {
   name          = %[6]q
   scope         = local.node
   destination   = "10.70.0.0/16"
-  gateway_group = "uplinks"
+  gateway_group = testudo_gateway.g.group
   enabled       = true
 }
 
@@ -222,7 +260,7 @@ resource "testudo_policy_route" "p" {
   scope         = local.node
   mark          = 42
   table         = 200
-  gateway_group = "uplinks"
+  gateway_group = testudo_gateway.g.group
   enabled       = true
 }
 `, node, vrf, dev, gw, r1, r2, pr, metric))
