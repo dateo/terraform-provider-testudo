@@ -82,6 +82,15 @@ var accKinds = map[string]string{
 	"testudo_user":            "users",
 	"testudo_access_resource": "access-resources",
 	"testudo_access_policy":   "access-policies",
+	"testudo_bgp_neighbor":    "bgp-neighbors",
+	"testudo_ospf_area":       "ospf-areas",
+	"testudo_path_policy":     "path-policies",
+	"testudo_dhcp_relay":      "dhcp-relays",
+	"testudo_dhcpv6_client":   "dhcpv6-clients",
+	"testudo_pppoe":           "pppoe",
+	"testudo_dynamic_dns":     "dynamic-dns",
+	"testudo_xdp_filter":      "xdp-filters",
+	"testudo_app_rule":        "app-rules",
 }
 
 // accCheckDestroyed checks that every testudo resource of the last state is
