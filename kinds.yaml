@@ -13,3 +13,20 @@ kinds:
   - kind: alias
   - kind: filter_rule
     matches: [from_addresses, to_addresses, services]
+  # Group 1 of #9: firewall and NAT.
+  - kind: nat_rule
+  - kind: service
+  - kind: service_group
+  - kind: host
+  - kind: host_group
+  - kind: geo_region
+  - kind: firewall_policy
+  # Group 2 of #9: network.
+  - kind: interface
+  - kind: vlan
+  - kind: bond
+  - kind: bridge
+  - kind: route
+  - kind: policy_route
+  - kind: vrf
+  - kind: gateway

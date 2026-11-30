@@ -49,9 +49,24 @@ func accCtx() (context.Context, context.CancelFunc) {
 
 // accKinds maps the resource types to their API path segments.
 var accKinds = map[string]string{
-	"testudo_zone":        "zones",
-	"testudo_alias":       "aliases",
-	"testudo_filter_rule": "filter-rules",
+	"testudo_zone":            "zones",
+	"testudo_alias":           "aliases",
+	"testudo_filter_rule":     "filter-rules",
+	"testudo_nat_rule":        "nat-rules",
+	"testudo_service":         "services",
+	"testudo_service_group":   "service-groups",
+	"testudo_host":            "hosts",
+	"testudo_host_group":      "host-groups",
+	"testudo_geo_region":      "geo-regions",
+	"testudo_firewall_policy": "firewall-policies",
+	"testudo_interface":       "interfaces",
+	"testudo_vlan":            "vlans",
+	"testudo_bond":            "bonds",
+	"testudo_bridge":          "bridges",
+	"testudo_route":           "routes",
+	"testudo_policy_route":    "policy-routes",
+	"testudo_vrf":             "vrfs",
+	"testudo_gateway":         "gateways",
 }
 
 // accCheckDestroyed checks that every testudo resource of the last state is
