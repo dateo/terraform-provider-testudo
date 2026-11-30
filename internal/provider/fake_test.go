@@ -158,6 +158,9 @@ func (f *fakeAPI) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			}
 			delete(in, "value")
 		}
+		if f.scopeProblem(w, seg, in) {
+			return
+		}
 		now := time.Now().UTC().Format(time.RFC3339)
 		in["version"], in["created_at"], in["updated_at"], in["created_by"] = 1, now, now, "terraform"
 		objs[id] = f.store(in)
@@ -179,6 +182,9 @@ func (f *fakeAPI) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			if in[f] == "********" {
 				in[f] = cur[f]
 			}
+		}
+		if f.scopeProblem(w, seg, in) {
+			return
 		}
 		in["version"] = toInt(cur["version"]) + 1
 		in["created_at"], in["created_by"] = cur["created_at"], cur["created_by"]
@@ -209,6 +215,27 @@ func (f *fakeAPI) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	default:
 		problem(w, 405, "bad_request", "method")
 	}
+}
+
+// scopeProblem answers 422 inconsistent, as Testudo's checks do, when a
+// scope names a site or node the model does not hold.
+func (f *fakeAPI) scopeProblem(w http.ResponseWriter, kind string, in map[string]any) bool {
+	scope, _ := in["scope"].(string)
+	seg := map[string]string{"node": "cluster-nodes", "site": "sites"}
+	level, id, ok := strings.Cut(scope, ":")
+	if !ok || seg[level] == "" {
+		return false
+	}
+	if _, exists := f.objects[seg[level]][id]; exists {
+		return false
+	}
+	ref := map[string]string{"node": "cluster_node", "site": "site"}[level]
+	msg := fmt.Sprintf("references %s %s, which does not exist", ref, id)
+	b, _ := json.Marshal(map[string]any{"error": "inconsistent", "message": "model is inconsistent: " + msg,
+		"problems": []any{map[string]any{"kind": kind, "id": in["id"], "name": in["name"], "field": "scope", "message": msg}}})
+	w.WriteHeader(422)
+	_, _ = w.Write(b)
+	return true
 }
 
 // store drops zero values, as the server's omitempty does, and turns Match
@@ -309,6 +336,17 @@ func (f *fakeAPI) stored(seg, name string) map[string]any {
 		}
 	}
 	return nil
+}
+
+// addNode puts a cluster node into the fake's model, for objects scoped to
+// it.
+func (f *fakeAPI) addNode(id string) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	if f.objects["cluster-nodes"] == nil {
+		f.objects["cluster-nodes"] = map[string]map[string]any{}
+	}
+	f.objects["cluster-nodes"][id] = map[string]any{"id": id, "name": "node-" + id[:8], "version": 1, "scope": "global"}
 }
 
 // edit changes an object behind Terraform's back.

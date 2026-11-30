@@ -6,7 +6,6 @@ package provider
 import (
 	"fmt"
 	"math/rand/v2"
-	"os"
 	"regexp"
 	"testing"
 
@@ -48,7 +47,7 @@ func accCheckSecretKept(t *testing.T, seg, resourceName, field string) resource.
 // (wg/tunnel-key), so the private key stays on the node; the public key
 // reaches state, key_ref does not, and an update keeps the key.
 func TestAccWireGuard(t *testing.T) {
-	node, dev, zone, tunnel, peer := accForeignNode(), accDevice("wg"), accName("vpn"), accName("wg"), accName("peer")
+	node, dev, zone, tunnel, peer := accForeignNode(t), accDevice("wg"), accName("vpn"), accName("wg"), accName("peer")
 	cfg := func(port, keepalive int) string {
 		return accConfig(fmt.Sprintf(`
 resource "testudo_zone" "vpn" {
@@ -105,16 +104,13 @@ resource "testudo_wg_peer" "p" {
 // credential. The credential is made through the API before the test, as
 // an operator would in the console, so the key is in Testudo only.
 func TestAccIPsecTunnel(t *testing.T) {
-	if os.Getenv(resource.EnvTfAcc) == "" {
-		t.Skipf("acceptance tests run with %s=1", resource.EnvTfAcc)
-	}
-	testAccPreCheck(t)
+	node := accForeignNode(t) // first: it skips without TF_ACC or on a cluster before anything is made
 	credID := accCreate(t, "credentials", client.Object{
 		"name": accName("psk"), "type": "psk", "scope": "global", "value": "tfacc-" + accName("secret"),
 	})
 	t.Cleanup(func() { accDelete(t, "credentials", credID) })
 
-	node, dev, name := accForeignNode(), accDevice("ip"), accName("ipsec")
+	dev, name := accDevice("ip"), accName("ipsec")
 	ifID := 1000 + rand.IntN(60000) //nolint:gosec // a test id, not a secret
 	cfg := func(remote string) string {
 		return accConfig(fmt.Sprintf(`

@@ -343,6 +343,7 @@ func accCheckNoSecretsInState(values ...string) resource.TestCheckFunc {
 // key and a peer's preshared key set in the console.
 func TestUnitWireGuardSecrets(t *testing.T) {
 	api, srv := newFakeAPI(t)
+	api.addNode("00000000-0000-4000-8000-000000000001")
 	cfg := func(port int, keepalive int) string {
 		return fakeProviderBlock(srv.URL) + fmt.Sprintf(`
 resource "testudo_zone" "vpn" {
