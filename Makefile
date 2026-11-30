@@ -3,7 +3,7 @@ default: build
 BINARY  := terraform-provider-testudo
 TESTARGS ?=
 
-.PHONY: build install test testacc lint fmt generate docs clean
+.PHONY: build install test testacc lint fmt generate docs check-generated ci clean
 
 build:
 	go build -o $(BINARY) .
@@ -30,6 +30,17 @@ generate:
 # tfplugindocs runs as a go:generate directive in main.go.
 docs:
 	go generate .
+
+# Fails when go.mod/go.sum or generated files (docs, generated resources)
+# are not up to date. Run it on a clean working tree.
+check-generated:
+	go mod tidy
+	go generate ./...
+	git diff --compact-summary --exit-code || \
+		(echo; echo "Generated files are out of date: run 'make generate' and commit."; exit 1)
+
+# What .github/workflows/test.yml runs, for running it locally.
+ci: build lint test check-generated
 
 clean:
 	rm -f $(BINARY)

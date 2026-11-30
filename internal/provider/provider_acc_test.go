@@ -10,10 +10,11 @@ import (
 	"github.com/hashicorp/terraform-plugin-testing/tfversion"
 )
 
-// TestAccProviderEmptyConfig loads the provider with an empty configuration.
-// It runs only with TF_ACC=1 and needs a terraform binary.
-func TestAccProviderEmptyConfig(t *testing.T) {
+// TestAccProviderConfigure configures the provider against a live Testudo,
+// which calls /whoami. It runs only with TF_ACC=1.
+func TestAccProviderConfigure(t *testing.T) {
 	resource.Test(t, resource.TestCase{
+		PreCheck:                 func() { testAccPreCheck(t) },
 		ProtoV6ProviderFactories: testAccProtoV6ProviderFactories,
 		TerraformVersionChecks: []tfversion.TerraformVersionCheck{
 			tfversion.SkipBelow(tfversion.Version1_0_0),
