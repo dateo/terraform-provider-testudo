@@ -1,3 +1,4 @@
-data "testudo_aliases" "all" {
-  q = "scope:global"
+# The aliases whose name contains "geo".
+data "testudo_aliases" "geo" {
+  q = "name:geo"
 }

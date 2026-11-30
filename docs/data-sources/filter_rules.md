@@ -13,8 +13,9 @@ Lists filter rule objects, optionally filtered with `q`.
 ## Example Usage
 
 ```terraform
-data "testudo_filter_rules" "all" {
-  q = "scope:global"
+# The rules that drop traffic.
+data "testudo_filter_rules" "drops" {
+  q = "action:drop"
 }
 ```
 
@@ -23,7 +24,7 @@ data "testudo_filter_rules" "all" {
 
 ### Optional
 
-- `q` (String) Filter in the console's query syntax, such as `name:web*` or `scope:global`. Empty lists every object the token may see.
+- `q` (String) Filter in the console's query syntax: `field:value` matches when the field contains the value (any case), `a,b` is either, `-field:value` excludes, and text without a field searches every field. For example `name:web -action:drop`. Empty lists every object the token may see.
 
 ### Read-Only
 

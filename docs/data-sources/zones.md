@@ -13,8 +13,11 @@ Lists zone objects, optionally filtered with `q`.
 ## Example Usage
 
 ```terraform
-data "testudo_zones" "all" {
-  q = "scope:global"
+# Every zone; q filters with the console's query syntax.
+data "testudo_zones" "all" {}
+
+output "zone_names" {
+  value = data.testudo_zones.all.items[*].name
 }
 ```
 
@@ -23,7 +26,7 @@ data "testudo_zones" "all" {
 
 ### Optional
 
-- `q` (String) Filter in the console's query syntax, such as `name:web*` or `scope:global`. Empty lists every object the token may see.
+- `q` (String) Filter in the console's query syntax: `field:value` matches when the field contains the value (any case), `a,b` is either, `-field:value` excludes, and text without a field searches every field. For example `name:web -action:drop`. Empty lists every object the token may see.
 
 ### Read-Only
 

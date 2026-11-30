@@ -224,7 +224,7 @@ data "testudo_zone" "dmz" {
   name = "dmz"
 }
 `,
-				ExpectError: regexp.MustCompile(`(?s)still in use.*filter-rules "r".*to_zones`),
+				ExpectError: regexp.MustCompile(`(?s)still\s+in\s+use.*filter_rule\s+"r".*to_zones`),
 			},
 			{
 				// Clean up: drop the reference so the zone can go.
@@ -248,7 +248,24 @@ resource "testudo_zone" "z" {
   default_action = "drop"
 }
 `,
-			ExpectError: regexp.MustCompile(`(?s)with testudo_zone\.z,.*name.*is not allowed`),
+			ExpectError: regexp.MustCompile(`(?s)with testudo_zone\.z,.*name.*is\s+not\s+allowed`),
+		}},
+	})
+}
+
+func TestUnitInvalidListElementPointsAtAttribute(t *testing.T) {
+	_, srv := newFakeAPI(t)
+	resource.UnitTest(t, resource.TestCase{
+		ProtoV6ProviderFactories: testAccProtoV6ProviderFactories,
+		Steps: []resource.TestStep{{
+			Config: fakeProviderBlock(srv.URL) + `
+resource "testudo_alias" "bad" {
+  name    = "bad"
+  type    = "fqdn"
+  entries = ["printer.example.org", "notaname"]
+}
+`,
+			ExpectError: regexp.MustCompile(`(?s)invalid\s+value.*with\s+testudo_alias\.bad,.*notaname\s+is\s+not\s+valid:\s+expected\s+a\s+DNS\s+name`),
 		}},
 	})
 }

@@ -233,7 +233,7 @@ func filterRulesDataSourceSchema(_ context.Context) dschema.Schema {
 	return dschema.Schema{
 		MarkdownDescription: "Lists filter rule objects, optionally filtered with `q`.",
 		Attributes: map[string]dschema.Attribute{
-			"q": dschema.StringAttribute{Optional: true, MarkdownDescription: "Filter in the console's query syntax, such as `name:web*` or `scope:global`. Empty lists every object the token may see."},
+			"q": dschema.StringAttribute{Optional: true, MarkdownDescription: "Filter in the console's query syntax: `field:value` matches when the field contains the value (any case), `a,b` is either, `-field:value` excludes, and text without a field searches every field. For example `name:web -action:drop`. Empty lists every object the token may see."},
 			"items": dschema.ListNestedAttribute{Computed: true, MarkdownDescription: "The matching objects.", NestedObject: dschema.NestedAttributeObject{Attributes: map[string]dschema.Attribute{
 				"action":          dschema.StringAttribute{Computed: true, MarkdownDescription: "Inspect: accept and hand to the intrusion prevention while it runs. One of `accept`, `drop`, `reject`, `inspect`."},
 				"created_at":      dschema.StringAttribute{Computed: true, MarkdownDescription: "When the object was created; set by the server."},
