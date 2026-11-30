@@ -1,4 +1,4 @@
 repository: noahzmr/testudo
-ref: 13b9ccfd12c6b3acab0848a45d1cb36d10663333
-commit: 13b9ccfd12c6b3acab0848a45d1cb36d10663333
+ref: main
+commit: 5c1b122f5781d7b0d6b9591c30f099df80c622e9
 path: internal/model/schema/openapi.json

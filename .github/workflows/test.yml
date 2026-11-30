@@ -67,3 +67,36 @@ jobs:
         with:
           terraform_wrapper: false
       - run: go test -count=1 -race -timeout=10m ./...
+
+  testacc:
+    name: Acceptance tests
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+          cache: true
+      - uses: hashicorp/setup-terraform@v4
+        with:
+          terraform_wrapper: false
+      # Builds Testudo at the commit in api/SOURCE and starts it in a
+      # container with its own network namespace. Reading the private
+      # noahzmr/testudo needs TESTUDO_REPO_TOKEN until Testudo publishes an
+      # image (noahzmr/testudo#38).
+      - name: Start Testudo
+        env:
+          TESTUDO_REPO_TOKEN: ${{ secrets.TESTUDO_REPO_TOKEN }}
+        run: scripts/testenv.sh up
+      - name: make testacc
+        run: |
+          eval "$(scripts/testenv.sh env)"
+          make testacc
+      - name: Testudo log
+        if: failure()
+        run: scripts/testenv.sh logs
+      - name: Stop Testudo
+        if: always()
+        run: scripts/testenv.sh down

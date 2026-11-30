@@ -10,8 +10,10 @@ import (
 	"github.com/hashicorp/terraform-plugin-testing/tfversion"
 )
 
-// TestAccProviderConfigure configures the provider against a live Testudo,
-// which calls /whoami. It runs only with TF_ACC=1.
+// TestAccProviderConfigure proves the test target: it configures the
+// provider from TESTUDO_ENDPOINT, TESTUDO_TOKEN and TESTUDO_INSECURE (see
+// scripts/testenv.sh), which calls /whoami with the token. It runs only
+// with TF_ACC=1.
 func TestAccProviderConfigure(t *testing.T) {
 	resource.Test(t, resource.TestCase{
 		PreCheck:                 func() { testAccPreCheck(t) },
