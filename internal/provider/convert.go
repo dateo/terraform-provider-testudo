@@ -651,3 +651,11 @@ func whenText(when map[string]string) string {
 	sort.Strings(parts)
 	return strings.Join(parts, " and ")
 }
+
+// versionChanged reports whether attribute name differs between plan and
+// state.
+func versionChanged(name string, plan, state tftypes.Value) bool {
+	p, _ := objectAttrs(plan)
+	s, _ := objectAttrs(state)
+	return !p[name].Equal(s[name])
+}

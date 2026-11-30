@@ -81,6 +81,10 @@ type CreateKeysCase struct {
 type KeysSecret struct {
 	Field       string `yaml:"field"`
 	Description string `yaml:"description"`
+	// Rotate adds <field>_wo_version: when it changes, an update makes the
+	// call again and sends the new hidden fields it answers (a new
+	// client_secret_ref) instead of the mask.
+	Rotate bool `yaml:"rotate,omitempty"`
 }
 
 // WriteOnlyValue says how a secret outside the schema travels.
@@ -475,8 +479,8 @@ func checkCreateKeysBy(doc *openAPI, s *schemaNode, kc KindConfig, k *Kind) ([]*
 	secrets := map[string]bool{}
 	for i, c := range kc.CreateKeysBy {
 		where := fmt.Sprintf("case %d (%s)", i+1, c.Path)
-		if c.Path == "" || len(c.When) == 0 {
-			return nil, fmt.Errorf("%s: needs path and when", where)
+		if c.Path == "" {
+			return nil, fmt.Errorf("%s: needs a path", where)
 		}
 		for f := range c.When {
 			if _, ok := s.Properties[f]; !ok {
@@ -544,9 +548,17 @@ func checkCreateKeysBy(doc *openAPI, s *schemaNode, kc KindConfig, k *Kind) ([]*
 				return nil, fmt.Errorf("%s: secret %q is in the schema", where, sec.Field)
 			}
 			secrets[sec.Field] = true
-			out = append(out, &Attr{Name: sec.Field + "_wo", JSON: sec.Field, Type: TString, Optional: true, WriteOnly: true, Sensitive: true, KeysOnly: true,
-				Description: strings.TrimSpace(sec.Description + " Write-only: never stored in state (Terraform 1.11 or later); sent once, when the object is created, to " +
-					"`POST /api/v1/" + c.Path + "`. Testudo keeps it in the node's secret store.")})
+			a := &Attr{Name: sec.Field + "_wo", JSON: sec.Field, Type: TString, Optional: true, WriteOnly: true, Sensitive: true, KeysOnly: true,
+				Description: strings.TrimSpace(sec.Description + " Write-only: never stored in state (Terraform 1.11 or later); sent to " +
+					"`POST /api/v1/" + c.Path + "` when the object is created. Testudo keeps it in the node's secret store.")}
+			out = append(out, a)
+			if sec.Rotate {
+				ver := &Attr{Name: sec.Field + "_wo_version", JSON: sec.Field, Type: TInt64, Optional: true, WOVersion: true,
+					Description: fmt.Sprintf("Change this number to send a new `%s_wo` on update.", sec.Field)}
+				a.VersionAttr = ver.Name
+				a.Description += fmt.Sprintf(" Change `%s` to send a new one.", ver.Name)
+				out = append(out, ver)
+			}
 		}
 	}
 	return out, nil

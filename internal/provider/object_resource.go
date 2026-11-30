@@ -196,6 +196,24 @@ func (r *objectResource) Update(ctx context.Context, req resource.UpdateRequest,
 	for _, h := range r.kind.Hidden {
 		obj[h] = secretMask
 	}
+	// A rotated secret (a new OIDC client secret): make the pre-create
+	// call again and send the new hidden fields it answers.
+	if c, body, ok, err := keysCall(r.kind.CreateKeysBy, obj, req.Config.Raw); ok && c.VersionAttr != "" && versionChanged(c.VersionAttr, req.Plan.Raw, req.State.Raw) {
+		if err != nil {
+			resp.Diagnostics.AddError("Missing value", err.Error())
+			return
+		}
+		keys, err := r.client.CreateKeysWith(ctx, c.Path, body)
+		if err != nil {
+			resp.Diagnostics.Append(apiDiagnostics("prepare", r.what(stringOf(obj["name"])), err, nil)...)
+			return
+		}
+		for _, h := range r.kind.Hidden {
+			if v, ok := keys[h]; ok {
+				obj[h] = v
+			}
+		}
+	}
 
 	out, err := r.client.Write(ctx, client.Op{Type: client.OpUpdate, Kind: r.kind.Path, ID: id, Object: obj, IfMatch: version})
 	if err != nil {

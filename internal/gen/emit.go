@@ -228,6 +228,9 @@ func EmitKind(k *Kind) ([]byte, error) {
 			}
 			if c.Secret != nil {
 				e.p(", Secret: %q, SecretAttr: %q", c.Secret.Field, c.Secret.Field+"_wo")
+				if c.Secret.Rotate {
+					e.p(", VersionAttr: %q", c.Secret.Field+"_wo_version")
+				}
 			}
 			e.p("},\n")
 		}
@@ -308,7 +311,13 @@ func resourceDescription(k *Kind) string {
 		d += fmt.Sprintf(" On create, the provider has Testudo make the key material (`POST /api/v1/%s`): the secret part stays in the node's secret store and never reaches Terraform.", k.CreateKeys)
 	}
 	if len(k.Hidden) > 0 {
-		d += fmt.Sprintf(" Secrets Testudo holds for this object (%s) are not attributes and never reach state; updates leave them as they are.", strings.Join(quoteAll(k.Hidden), ", "))
+		keep := "updates leave them as they are"
+		for _, a := range k.Attrs {
+			if a.KeysOnly && a.VersionAttr != "" {
+				keep += fmt.Sprintf(", unless `%s` changes", a.VersionAttr)
+			}
+		}
+		d += fmt.Sprintf(" Secrets Testudo holds for this object (%s) are not attributes and never reach state; %s.", strings.Join(quoteAll(k.Hidden), ", "), keep)
 	}
 	return d + "\n\nEvery change is applied in Testudo right away and confirmed by the provider (commit-confirm); see the commit-confirm guide. Import by id."
 }

@@ -21,10 +21,9 @@ import (
 var wgKeyRE = regexp.MustCompile(`^[A-Za-z0-9+/]{43}=$`)
 
 // accCheckSecretKept reads an object through the API and checks that
-// Testudo still holds its key_ref (the name of its secret-store entry): it
-// answers with the mask.
-func accCheckSecretKept(t *testing.T, seg, resourceName string) resource.TestCheckFunc {
-	const field = "key_ref"
+// Testudo still holds the reference field (the name of its secret-store
+// entry, such as key_ref): it answers with the mask.
+func accCheckSecretKept(t *testing.T, seg, resourceName, field string) resource.TestCheckFunc {
 	return func(s *terraform.State) error {
 		rs, ok := s.RootModule().Resources[resourceName]
 		if !ok {
@@ -88,14 +87,14 @@ resource "testudo_wg_peer" "p" {
 			resource.TestMatchResourceAttr("testudo_wg_tunnel.t", "public_key", wgKeyRE),
 			resource.TestCheckResourceAttrPair("testudo_wg_peer.p", "tunnel", "testudo_wg_tunnel.t", "id"),
 			accCheckNoSecretsInState(),
-			accCheckSecretKept(t, "wg-tunnels", "testudo_wg_tunnel.t"),
+			accCheckSecretKept(t, "wg-tunnels", "testudo_wg_tunnel.t", "key_ref"),
 		),
 		resource.ComposeAggregateTestCheckFunc(
 			resource.TestCheckResourceAttr("testudo_wg_tunnel.t", "listen_port", "51821"),
 			resource.TestCheckResourceAttr("testudo_wg_peer.p", "keepalive", "25"),
 			accCheckNoSecretsInState(),
 			// The update sent the mask: the tunnel kept its private key.
-			accCheckSecretKept(t, "wg-tunnels", "testudo_wg_tunnel.t"),
+			accCheckSecretKept(t, "wg-tunnels", "testudo_wg_tunnel.t", "key_ref"),
 		),
 	))
 }
