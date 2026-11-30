@@ -47,3 +47,9 @@ kinds:
       field: value
       set: "credentials/{id}/value"
       description: The secret the credential holds (a password, pre-shared key, token or client secret, as type says).
+  # Group 4 of #9: services.
+  - kind: dhcp_scope
+  - kind: dns_resolver
+  - kind: dns_record
+  - kind: ntp_service
+  - kind: router_advert
