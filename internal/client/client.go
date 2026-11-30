@@ -72,6 +72,10 @@ type Client struct {
 	retry     RetryPolicy
 	// sleep waits between retries; tests replace it.
 	sleep func(context.Context, time.Duration) error
+
+	// writeSem serializes Write: one change at a time per provider.
+	writeSem    chan struct{}
+	lockBackoff LockBackoff
 }
 
 // New checks cfg and returns a Client.
@@ -112,12 +116,14 @@ func New(cfg Config) (*Client, error) {
 	}
 
 	return &Client{
-		base:      base,
-		token:     cfg.Token,
-		userAgent: cfg.UserAgent,
-		http:      hc,
-		retry:     cfg.Retry,
-		sleep:     sleepCtx,
+		base:        base,
+		token:       cfg.Token,
+		userAgent:   cfg.UserAgent,
+		http:        hc,
+		retry:       cfg.Retry,
+		sleep:       sleepCtx,
+		writeSem:    make(chan struct{}, 1),
+		lockBackoff: DefaultLockBackoff,
 	}, nil
 }
 
