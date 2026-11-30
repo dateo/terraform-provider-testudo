@@ -193,7 +193,7 @@ func (f *fakeAPI) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			}
 			delete(in, "value")
 		}
-		if f.scopeProblem(w, seg, in) || f.groupProblem(w, seg, in) {
+		if f.scopeProblem(w, seg, in) || f.groupProblem(w, seg, in) || f.accessProblem(w, seg, in) {
 			return
 		}
 		now := time.Now().UTC().Format(time.RFC3339)
@@ -300,6 +300,19 @@ func (f *fakeAPI) groupProblem(w http.ResponseWriter, kind string, in map[string
 	msg := fmt.Sprintf("no gateway belongs to group %q", group)
 	b, _ := json.Marshal(map[string]any{"error": "inconsistent", "message": "model is inconsistent: " + msg,
 		"problems": []any{map[string]any{"kind": kind, "id": in["id"], "name": in["name"], "field": "gateway_group", "message": msg}}})
+	w.WriteHeader(422)
+	_, _ = w.Write(b)
+	return true
+}
+
+// accessProblem answers 422 like Testudo's access-resource rules: a target
+// host is reached by a virtual address, unless the resource has names.
+func (f *fakeAPI) accessProblem(w http.ResponseWriter, kind string, in map[string]any) bool {
+	if kind != "access-resources" || in["target_host"] == nil || in["target_host"] == "" || in["reach"] != "direct" || in["names"] != nil {
+		return false
+	}
+	b, _ := json.Marshal(map[string]any{"error": "invalid", "message": "invalid", "fields": []any{map[string]any{
+		"field": "reach", "rule": "virtual", "message": "a target host is reached by a virtual address; give the resource a name or set reach to virtual"}}})
 	w.WriteHeader(422)
 	_, _ = w.Write(b)
 	return true
