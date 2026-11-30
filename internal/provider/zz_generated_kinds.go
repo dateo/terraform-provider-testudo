@@ -31,6 +31,11 @@ var generatedResources = []func() resource.Resource{
 	newWgPeerResource,
 	newIpsecTunnelResource,
 	newCredentialResource,
+	newDhcpScopeResource,
+	newDnsResolverResource,
+	newDnsRecordResource,
+	newNtpServiceResource,
+	newRouterAdvertResource,
 }
 
 // generatedDataSources are their data sources.
@@ -79,4 +84,14 @@ var generatedDataSources = []func() datasource.DataSource{
 	newIpsecTunnelsDataSource,
 	newCredentialDataSource,
 	newCredentialsDataSource,
+	newDhcpScopeDataSource,
+	newDhcpScopesDataSource,
+	newDnsResolverDataSource,
+	newDnsResolversDataSource,
+	newDnsRecordDataSource,
+	newDnsRecordsDataSource,
+	newNtpServiceDataSource,
+	newNtpServicesDataSource,
+	newRouterAdvertDataSource,
+	newRouterAdvertsDataSource,
 }
