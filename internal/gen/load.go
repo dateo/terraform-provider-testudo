@@ -65,6 +65,12 @@ type WriteOnlyValue struct {
 	Set string `yaml:"set"`
 	// Description is the attribute's documentation.
 	Description string `yaml:"description"`
+	// Method is the HTTP method of Set: PUT (default) or POST.
+	Method string `yaml:"method,omitempty"`
+	// OnCreate says how a create sends it: "body" (default, in the create
+	// body) or "set" (by Set, after the create; for kinds whose create body
+	// does not take it, such as a user's password).
+	OnCreate string `yaml:"on_create,omitempty"`
 }
 
 // LoadKinds reads kinds.yaml.
@@ -236,9 +242,13 @@ type Attr struct {
 	VersionAttr string
 	WOVersion   bool
 	// SetPath: the write-only value is sent in a create body and, on
-	// update, by a PUT to this path ({id} for the object's id).
-	SetPath  string
-	DateTime bool
+	// update, by a PUT to this path ({id} for the object's id). SetMethod
+	// is its method (PUT when empty); SetOnCreate sends the value by
+	// SetPath after a create instead of in its body.
+	SetPath     string
+	SetMethod   string
+	SetOnCreate bool
+	DateTime    bool
 	// UseStateForUnknown: the value never changes once set.
 	UseStateForUnknown bool
 	// Default is a Go expression for the attribute's Default.
@@ -361,14 +371,26 @@ func writeOnlyValueAttrs(doc *openAPI, s *schemaNode, wv *WriteOnlyValue) ([]*At
 	if !ok {
 		return nil, fmt.Errorf("set: no path /api/v1/%s", wv.Set)
 	}
-	if _, ok := ops["put"]; !ok {
-		return nil, fmt.Errorf("set: /api/v1/%s has no PUT", wv.Set)
+	method := strings.ToUpper(firstNonEmpty(wv.Method, "PUT"))
+	if method != "PUT" && method != "POST" {
+		return nil, fmt.Errorf("method %q: PUT or POST", wv.Method)
+	}
+	if _, ok := ops[strings.ToLower(method)]; !ok {
+		return nil, fmt.Errorf("set: /api/v1/%s has no %s", wv.Set, method)
+	}
+	switch wv.OnCreate {
+	case "", "body", "set":
+	default:
+		return nil, fmt.Errorf("on_create %q: body or set", wv.OnCreate)
 	}
 	ver := &Attr{Name: wv.Field + "_wo_version", JSON: wv.Field, Type: TInt64, Optional: true, WOVersion: true,
 		Description: fmt.Sprintf("Change this number to send a new `%s_wo` on update.", wv.Field)}
 	a := &Attr{Name: wv.Field + "_wo", JSON: wv.Field, Type: TString, Optional: true, WriteOnly: true, Sensitive: true,
-		VersionAttr: ver.Name, SetPath: strings.Trim(wv.Set, "/"),
+		VersionAttr: ver.Name, SetPath: strings.Trim(wv.Set, "/"), SetOnCreate: wv.OnCreate == "set",
 		Description: strings.TrimSpace(wv.Description + fmt.Sprintf(" Write-only: never stored in state (Terraform 1.11 or later). Testudo keeps it in the node's secret store; change `%s` to send a new one.", ver.Name))}
+	if method != "PUT" {
+		a.SetMethod = method
+	}
 	return []*Attr{a, ver}, nil
 }
 

@@ -331,6 +331,9 @@ func TestWriteOnlyValueChecks(t *testing.T) {
 		"no such path":    {WriteOnlyValue{Field: "secret", Set: "zones/{id}/nope"}, "no path /api/v1/zones/{id}/nope"},
 		"no PUT":          {WriteOnlyValue{Field: "secret", Set: "zones/{id}/getonly"}, "has no PUT"},
 		"incomplete":      {WriteOnlyValue{Field: "secret"}, "needs field and set"},
+		"bad method":      {WriteOnlyValue{Field: "secret", Set: "zones/{id}/secret", Method: "PATCH"}, `method "PATCH"`},
+		"no POST":         {WriteOnlyValue{Field: "secret", Set: "zones/{id}/secret", Method: "POST"}, "has no POST"},
+		"bad on_create":   {WriteOnlyValue{Field: "secret", Set: "zones/{id}/secret", OnCreate: "later"}, `on_create "later"`},
 	} {
 		wv := tc.wv
 		kf := &KindsFile{Kinds: []KindConfig{{Kind: "widget", Matches: []string{"sources"}, CreateKeys: "widget-key", Computed: []string{"pubkey"}}, {Kind: "zone", WriteOnlyValue: &wv}}}

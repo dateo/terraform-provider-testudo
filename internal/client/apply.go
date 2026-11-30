@@ -17,6 +17,16 @@ type Identity struct {
 	Name        string   `json:"name"`
 	Permissions []string `json:"permissions"`
 	Token       bool     `json:"token,omitempty"`
+	// May is, per kind, what the identity may do somewhere.
+	May map[string]KindRights `json:"may,omitempty"`
+}
+
+// KindRights is what an identity may do with a kind's objects.
+type KindRights struct {
+	View   bool     `json:"view"`
+	Create bool     `json:"create"`
+	Delete bool     `json:"delete"`
+	Update []string `json:"update,omitempty"`
 }
 
 // Pending is a change that is live but not yet confirmed.

@@ -53,3 +53,19 @@ kinds:
   - kind: dns_record
   - kind: ntp_service
   - kind: router_advert
+  # Group 5 of #9: identity and access.
+  # api_token is not generated: Testudo refuses to let a token create or
+  # change tokens ("a token cannot create tokens; log in"), and the provider
+  # always works with a token. access_grant is not generated either (#9):
+  # grants come from approved requests.
+  - kind: user
+    write_only_value:
+      field: password
+      set: "users/{id}/password"
+      method: POST
+      on_create: set
+      description: The password of a local user (source = "local"); other sources sign in elsewhere.
+  - kind: group
+  - kind: role
+  - kind: access_resource
+  - kind: access_policy

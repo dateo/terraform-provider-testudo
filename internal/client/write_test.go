@@ -478,3 +478,19 @@ func TestWritePutIsConfirmed(t *testing.T) {
 		t.Errorf("requests %q", f.requests)
 	}
 }
+
+func TestWritePostWithoutAnswer(t *testing.T) {
+	t.Parallel()
+	var got string
+	c := newTestClient(t, func(w http.ResponseWriter, r *http.Request) {
+		got = r.Method + " " + r.URL.Path
+		w.WriteHeader(http.StatusNoContent)
+	})
+	out, err := c.Write(context.Background(), Op{Type: OpPut, Method: http.MethodPost, Kind: "users", ID: "u1", Path: "users/u1/password", Object: Object{"password": "x"}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got != "POST /api/v1/users/u1/password" || out.Object != nil || out.Confirmed {
+		t.Errorf("request %q, outcome %+v", got, out)
+	}
+}

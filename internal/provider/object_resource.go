@@ -125,6 +125,10 @@ func (r *objectResource) Create(ctx context.Context, req resource.CreateRequest,
 		}
 		return
 	}
+	out, ok := r.setValues(ctx, &resp.Diagnostics, &resp.State, resp.Private, id, name, out, req.Plan.Raw, req.Config.Raw, tftypes.Value{})
+	if !ok {
+		return
+	}
 	resp.Diagnostics.Append(r.setState(ctx, &resp.State, resp.Private, out.Object, out.Version, req.Plan.Raw)...)
 }
 
@@ -179,28 +183,46 @@ func (r *objectResource) Update(ctx context.Context, req resource.UpdateRequest,
 		return
 	}
 	// A write-only value outside the schema (a credential's value) whose
-	// version changed goes by its own PUT, confirmed like every write.
-	sets, cleared, err := valuesToSet(r.kind.Attrs, req.Plan.Raw, req.Config.Raw, req.State.Raw)
-	if err != nil {
-		resp.Diagnostics.AddError("Building the request failed", err.Error())
+	// version changed goes by its own call, confirmed like every write.
+	out, ok := r.setValues(ctx, &resp.Diagnostics, &resp.State, resp.Private, id, stringOf(obj["name"]), out, req.Plan.Raw, req.Config.Raw, req.State.Raw)
+	if !ok {
 		return
 	}
-	for _, name := range cleared {
-		resp.Diagnostics.AddAttributeWarning(path.Root(name), "The value was not changed",
+	resp.Diagnostics.Append(r.setState(ctx, &resp.State, resp.Private, out.Object, out.Version, req.Plan.Raw)...)
+}
+
+// setValues sends write-only values outside the schema (a credential's
+// value, a user's password) by their SetPath: after a create for those
+// with SetOnCreate, after an update when their version changed. It returns
+// the outcome to put into state; ok is false when it failed, and then the
+// object as written so far is in state already.
+func (r *objectResource) setValues(ctx context.Context, diags *diag.Diagnostics, state *tfsdk.State, private privateSetter,
+	id, name string, out *client.WriteOutcome, plan, config, prior tftypes.Value,
+) (*client.WriteOutcome, bool) {
+	sets, cleared, err := valuesToSet(r.kind.Attrs, plan, config, prior)
+	if err != nil {
+		diags.AddError("Building the request failed", err.Error())
+		return out, false
+	}
+	for _, n := range cleared {
+		diags.AddAttributeWarning(path.Root(n), "The value was not changed",
 			"The version changed but the value is empty. Testudo cannot clear it and keeps the one it holds; set a new value to replace it.")
 	}
 	for _, sv := range sets {
 		p := strings.ReplaceAll(sv.attr.SetPath, "{id}", url.PathEscape(id))
-		o, err := r.client.Write(ctx, client.Op{Type: client.OpPut, Kind: r.kind.Path, ID: id, Path: p, Object: client.Object{sv.attr.JSON: sv.value}})
+		o, err := r.client.Write(ctx, client.Op{Type: client.OpPut, Method: sv.attr.SetMethod, Kind: r.kind.Path, ID: id, Path: p,
+			Object: client.Object{sv.attr.JSON: sv.value}})
 		if err != nil {
-			resp.Diagnostics.Append(apiDiagnostics("set "+sv.attr.Name+" of", r.what(stringOf(obj["name"])), err, nil)...)
-			// The object itself was updated: keep that in state.
-			resp.Diagnostics.Append(r.setState(ctx, &resp.State, resp.Private, out.Object, out.Version, req.Plan.Raw)...)
-			return
+			diags.Append(apiDiagnostics("set "+sv.attr.Name+" of", r.what(name), err, nil)...)
+			// The object itself was written: keep that in state.
+			diags.Append(r.setState(ctx, state, private, out.Object, out.Version, plan)...)
+			return out, false
 		}
-		out = o
+		if o.Object != nil {
+			out = o
+		}
 	}
-	resp.Diagnostics.Append(r.setState(ctx, &resp.State, resp.Private, out.Object, out.Version, req.Plan.Raw)...)
+	return out, true
 }
 
 func (r *objectResource) Delete(ctx context.Context, req resource.DeleteRequest, resp *resource.DeleteResponse) {

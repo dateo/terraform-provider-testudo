@@ -321,6 +321,12 @@ func (e *emitter) specAttrs(attrs []*Attr) {
 		if a.SetPath != "" {
 			e.p(", SetPath: %q", a.SetPath)
 		}
+		if a.SetMethod != "" {
+			e.p(", SetMethod: %q", a.SetMethod)
+		}
+		if a.SetOnCreate {
+			e.p(", SetOnCreate: true")
+		}
 		if len(a.Attrs) > 0 {
 			e.p(", Attrs: ")
 			e.specAttrs(a.Attrs)
