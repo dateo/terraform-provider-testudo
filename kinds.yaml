@@ -21,3 +21,12 @@ kinds:
   - kind: host_group
   - kind: geo_region
   - kind: firewall_policy
+  # Group 2 of #9: network.
+  - kind: interface
+  - kind: vlan
+  - kind: bond
+  - kind: bridge
+  - kind: route
+  - kind: policy_route
+  - kind: vrf
+  - kind: gateway
