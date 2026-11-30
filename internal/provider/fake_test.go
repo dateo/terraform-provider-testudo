@@ -55,6 +55,9 @@ var fakeMatchFields = []string{"from_addresses", "to_addresses", "services"}
 // update leaves it out (model.KeepMaskedSecrets).
 var fakeSecretFields = []string{"key_ref", "preshared_ref", "psk"}
 
+// fakeIssuedChain is the chain POST /pki/issue answers in the fake.
+const fakeIssuedChain = "-----BEGIN CERTIFICATE-----\nZmFrZQ==\n-----END CERTIFICATE-----\n"
+
 // fakeTunnelKey is what POST /wg/tunnel-key answers in the fake.
 const fakeTunnelKeyRef, fakeTunnelPublicKey = "wg-key-fake-1", "xTIBA5rboUvnH4htodjb6e697QjLERt1NAB4mZqp8Dg="
 
@@ -86,6 +89,27 @@ func (f *fakeAPI) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			pend = map[string]any{"index": f.pending, "actor": "terraform", "deadline": time.Now().Add(time.Minute).Format(time.RFC3339)}
 		}
 		_ = json.NewEncoder(w).Encode(map[string]any{"index": f.index, "pending": pend})
+		return
+	case (p == "pki/issue" || p == "pki/import") && r.Method == http.MethodPost:
+		var in map[string]any
+		_ = json.NewDecoder(r.Body).Decode(&in)
+		ref := fmt.Sprintf("pki-key-%d", len(f.secrets)+1)
+		out := map[string]any{"key_ref": ref, "not_after": time.Now().Add(90 * 24 * time.Hour).UTC().Format(time.RFC3339)}
+		if p == "pki/issue" {
+			out["source"], out["domains"], out["chain_pem"] = "internal_ca", in["domains"], fakeIssuedChain
+		} else {
+			key, _ := in["key_pem"].(string)
+			if key == "" || in["chain_pem"] == nil {
+				problem(w, 400, "bad_request", "give chain_pem and key_pem")
+				return
+			}
+			f.secrets[ref] = key
+			// Testudo reads the names from the certificate: here on purpose
+			// not the configured ones, to show that the configuration wins.
+			out["source"], out["chain_pem"], out["domains"] = "import", in["chain_pem"], []any{"from-the-certificate.example.org"}
+		}
+		w.WriteHeader(http.StatusCreated)
+		_ = json.NewEncoder(w).Encode(out)
 		return
 	case p == "wg/tunnel-key" && r.Method == http.MethodPost:
 		w.WriteHeader(http.StatusCreated)

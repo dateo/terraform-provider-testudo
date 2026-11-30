@@ -50,10 +50,37 @@ type KindConfig struct {
 	// Computed lists top-level fields that CreateKeys supplies instead of
 	// the user. They are read back into state.
 	Computed []string `yaml:"computed,omitempty"`
+	// CreateKeysBy are pre-create calls chosen by the plan's values (a
+	// certificate: pki/issue for source internal_ca, pki/import for source
+	// import). Each sends Body fields of the plan, and optionally a
+	// write-only secret that is not in the schema, to Path; the answer goes
+	// into the create request.
+	CreateKeysBy []CreateKeysCase `yaml:"create_keys_by,omitempty"`
+	// OptionalComputed lists top-level fields the user may set or the
+	// server fills in (a certificate's chain_pem).
+	OptionalComputed []string `yaml:"optional_computed,omitempty"`
+	// ReplaceOn lists top-level fields whose change replaces the object
+	// (an issued certificate covers fixed names).
+	ReplaceOn []string `yaml:"replace_on,omitempty"`
 	// WriteOnlyValue is a secret the API takes but that is not in the
 	// schema: a credential's value. It becomes <field>_wo (write-only,
 	// never in state) and <field>_wo_version.
 	WriteOnlyValue *WriteOnlyValue `yaml:"write_only_value,omitempty"`
+}
+
+// CreateKeysCase is one conditional pre-create call.
+type CreateKeysCase struct {
+	When   map[string]string `yaml:"when"`
+	Path   string            `yaml:"path"`
+	Body   []string          `yaml:"body,omitempty"`
+	Secret *KeysSecret       `yaml:"secret,omitempty"`
+}
+
+// KeysSecret is a secret sent only in a pre-create call: <field>_wo,
+// write-only, never in the object or in state.
+type KeysSecret struct {
+	Field       string `yaml:"field"`
+	Description string `yaml:"description"`
 }
 
 // WriteOnlyValue says how a secret outside the schema travels.
@@ -208,6 +235,8 @@ type Kind struct {
 	Hidden []string
 	// CreateKeys is KindConfig.CreateKeys.
 	CreateKeys string
+	// CreateKeysBy is KindConfig.CreateKeysBy.
+	CreateKeysBy []CreateKeysCase
 }
 
 // Type is the Terraform type of an attribute.
@@ -249,6 +278,11 @@ type Attr struct {
 	SetMethod   string
 	SetOnCreate bool
 	DateTime    bool
+	// KeysOnly: a write-only secret sent only in a pre-create call.
+	KeysOnly bool
+	// Replace: "always" (RequiresReplace) or "configured"
+	// (RequiresReplaceIfConfigured).
+	Replace string
 	// UseStateForUnknown: the value never changes once set.
 	UseStateForUnknown bool
 	// Default is a Go expression for the attribute's Default.
@@ -302,7 +336,14 @@ func Load(schemaPath string, kinds *KindsFile) ([]*Kind, error) {
 			return nil, fmt.Errorf("kind %s: %w", kc.Kind, err)
 		}
 		s := doc.Components.Schemas[schemaName]
-		b := &builder{kind: kc, schema: s, tfNames: tfNames, matches: map[string]bool{}, used: map[string]bool{}, computed: map[string]bool{}}
+		b := &builder{kind: kc, schema: s, tfNames: tfNames, matches: map[string]bool{}, used: map[string]bool{}, computed: map[string]bool{},
+			optComputed: map[string]bool{}, replace: map[string]bool{}}
+		for _, c := range kc.OptionalComputed {
+			b.optComputed[c] = true
+		}
+		for _, c := range kc.ReplaceOn {
+			b.replace[c] = true
+		}
 		for _, m := range kc.Matches {
 			b.matches[m] = true
 		}
@@ -329,6 +370,25 @@ func Load(schemaPath string, kinds *KindsFile) ([]*Kind, error) {
 			if !b.used[m] {
 				return nil, fmt.Errorf("kind %s: matches lists %q, which is not an array field of %s", kc.Kind, m, schemaName)
 			}
+		}
+		for _, c := range kc.OptionalComputed {
+			if !b.used["optcomputed:"+c] {
+				return nil, fmt.Errorf("kind %s: optional_computed lists %q, which is not a writable top-level field of %s", kc.Kind, c, schemaName)
+			}
+		}
+		for _, c := range kc.ReplaceOn {
+			if !b.used["replace:"+c] {
+				return nil, fmt.Errorf("kind %s: replace_on lists %q, which is not a top-level field of %s", kc.Kind, c, schemaName)
+			}
+		}
+		if len(kc.CreateKeysBy) > 0 {
+			attrs, err := checkCreateKeysBy(&doc, s, kc, k)
+			if err != nil {
+				return nil, fmt.Errorf("kind %s: create_keys_by: %w", kc.Kind, err)
+			}
+			k.Attrs = append(k.Attrs, attrs...)
+			sort.SliceStable(k.Attrs, func(i, j int) bool { return k.Attrs[i].Name < k.Attrs[j].Name })
+			k.CreateKeysBy = kc.CreateKeysBy
 		}
 		for _, c := range kc.Computed {
 			if !b.used["computed:"+c] {
@@ -392,6 +452,104 @@ func writeOnlyValueAttrs(doc *openAPI, s *schemaNode, wv *WriteOnlyValue) ([]*At
 		a.SetMethod = method
 	}
 	return []*Attr{a, ver}, nil
+}
+
+// checkCreateKeysBy checks the conditional pre-create calls and makes the
+// write-only attributes of their secrets. Each call's answer may only hold
+// fields of the object; the runtime fills in only hidden, computed and
+// unset ones, so a configured value always wins.
+func checkCreateKeysBy(doc *openAPI, s *schemaNode, kc KindConfig, k *Kind) ([]*Attr, error) {
+	allowed := map[string]bool{}
+	for _, h := range k.Hidden {
+		allowed[h] = true
+	}
+	for _, f := range append(append([]string{}, kc.Computed...), kc.OptionalComputed...) {
+		allowed[f] = true
+	}
+	for n, p := range s.Properties {
+		if p.ReadOnly {
+			allowed[n] = true
+		}
+	}
+	var out []*Attr
+	secrets := map[string]bool{}
+	for i, c := range kc.CreateKeysBy {
+		where := fmt.Sprintf("case %d (%s)", i+1, c.Path)
+		if c.Path == "" || len(c.When) == 0 {
+			return nil, fmt.Errorf("%s: needs path and when", where)
+		}
+		for f := range c.When {
+			if _, ok := s.Properties[f]; !ok {
+				return nil, fmt.Errorf("%s: when names %q, which is not a field", where, f)
+			}
+		}
+		for _, f := range c.Body {
+			if _, ok := s.Properties[f]; !ok {
+				return nil, fmt.Errorf("%s: body names %q, which is not a field", where, f)
+			}
+		}
+		ops, ok := doc.Paths["/api/v1/"+strings.Trim(c.Path, "/")]
+		if !ok {
+			return nil, fmt.Errorf("%s: no path /api/v1/%s", where, c.Path)
+		}
+		raw, ok := ops["post"]
+		if !ok {
+			return nil, fmt.Errorf("%s: /api/v1/%s has no POST", where, c.Path)
+		}
+		var op struct {
+			Responses map[string]struct {
+				Content map[string]struct {
+					Schema struct {
+						Properties map[string]json.RawMessage `json:"properties"`
+					} `json:"schema"`
+				} `json:"content"`
+			} `json:"responses"`
+		}
+		if err := json.Unmarshal(raw, &op); err != nil {
+			return nil, fmt.Errorf("%s: %w", where, err)
+		}
+		sent := map[string]bool{}
+		for f := range c.When {
+			sent[f] = true
+		}
+		for _, f := range c.Body {
+			sent[f] = true
+		}
+		var fields []string
+		for code, r := range op.Responses {
+			if !strings.HasPrefix(code, "2") {
+				continue
+			}
+			for _, ct := range r.Content {
+				for f := range ct.Schema.Properties {
+					fields = append(fields, f)
+				}
+			}
+		}
+		if len(fields) == 0 {
+			return nil, fmt.Errorf("%s: answers no fields", where)
+		}
+		sort.Strings(fields)
+		// A field of the object is fine: the runtime lets what the user
+		// configured win, and fills in only hidden, computed and unset
+		// fields. Anything else (a private key, say) would reach the create
+		// request unseen, so it stops generation.
+		for _, f := range fields {
+			if _, field := s.Properties[f]; !field && !allowed[f] && !sent[f] {
+				return nil, fmt.Errorf("%s: answers %q, which is not a field of the object", where, f)
+			}
+		}
+		if sec := c.Secret; sec != nil && !secrets[sec.Field] {
+			if _, ok := s.Properties[sec.Field]; ok {
+				return nil, fmt.Errorf("%s: secret %q is in the schema", where, sec.Field)
+			}
+			secrets[sec.Field] = true
+			out = append(out, &Attr{Name: sec.Field + "_wo", JSON: sec.Field, Type: TString, Optional: true, WriteOnly: true, Sensitive: true, KeysOnly: true,
+				Description: strings.TrimSpace(sec.Description + " Write-only: never stored in state (Terraform 1.11 or later); sent once, when the object is created, to " +
+					"`POST /api/v1/" + c.Path + "`. Testudo keeps it in the node's secret store.")})
+		}
+	}
+	return out, nil
 }
 
 // checkCreateKeys checks that kinds.yaml's create_keys names a POST path
@@ -480,9 +638,23 @@ type builder struct {
 	// matches are the fields kinds.yaml lists under matches; used records
 	// which of them the schema had.
 	matches, used map[string]bool
-	// computed are the fields kinds.yaml lists under computed.
-	computed map[string]bool
-	hidden   []string
+	// computed are the fields kinds.yaml lists under computed;
+	// optComputed under optional_computed; replace under replace_on.
+	computed, optComputed, replace map[string]bool
+	hidden                         []string
+}
+
+// setReplace marks a top-level attribute listed under replace_on: replace
+// when it changes; for one Testudo may fill in, only when configured.
+func (b *builder) setReplace(a *Attr, jsonName string) {
+	if !b.replace[jsonName] {
+		return
+	}
+	b.used["replace:"+jsonName] = true
+	a.Replace = "always"
+	if a.Computed {
+		a.Replace = "configured"
+	}
 }
 
 // matchAttrs are the attributes of one Match entry.
@@ -690,6 +862,14 @@ func (b *builder) attr(p *schemaNode, jsonName, name, where string, top, readOnl
 		a.Description += " " + b.refText(p.XRef)
 	}
 
+	if top && b.optComputed[jsonName] && !readOnly {
+		b.used["optcomputed:"+jsonName] = true
+		a.Optional, a.Computed, a.UseStateForUnknown = true, true, true
+		a.Description += " Set by Testudo when left out."
+		a.Validators = append(a.Validators, b.validators(p, a)...)
+		b.setReplace(a, jsonName)
+		return []*Attr{a}, nil
+	}
 	if top && b.computed[jsonName] {
 		// Supplied by create_keys, not by the user.
 		b.used["computed:"+jsonName] = true
@@ -727,6 +907,9 @@ func (b *builder) attr(p *schemaNode, jsonName, name, where string, top, readOnl
 	}
 	if !readOnly {
 		a.Validators = append(a.Validators, b.validators(p, a)...)
+	}
+	if top {
+		b.setReplace(a, jsonName)
 	}
 
 	if p.XSecret && readOnly {

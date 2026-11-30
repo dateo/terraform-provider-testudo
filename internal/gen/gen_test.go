@@ -385,3 +385,63 @@ func TestRemovesStaleFiles(t *testing.T) {
 		t.Error("hand-written file removed")
 	}
 }
+
+// TestCreateKeysByAndReplace covers create_keys_by, optional_computed and
+// replace_on, and their refusals.
+func TestCreateKeysByAndReplace(t *testing.T) {
+	base := func() KindConfig {
+		return KindConfig{Kind: "widget", Matches: []string{"sources"}, CreateKeys: "widget-key", Computed: []string{"pubkey"}}
+	}
+	kc := base()
+	kc.CreateKeysBy = []CreateKeysCase{{When: map[string]string{"mode": "url"}, Path: "widget-issue", Body: []string{"name"},
+		Secret: &KeysSecret{Field: "cert_key", Description: "The key."}}}
+	kc.OptionalComputed = []string{"url"}
+	kc.ReplaceOn = []string{"name", "url"}
+	kinds, err := Load("testdata/openapi.json", &KindsFile{Kinds: []KindConfig{kc, {Kind: "zone"}}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	w := kinds[0]
+	byName := map[string]*Attr{}
+	for _, a := range w.Attrs {
+		byName[a.Name] = a
+	}
+	if a := byName["cert_key_wo"]; a == nil || !a.WriteOnly || !a.KeysOnly || !a.Sensitive {
+		t.Errorf("cert_key_wo %+v", a)
+	}
+	if a := byName["url"]; !a.Optional || !a.Computed || a.Replace != "configured" {
+		t.Errorf("url %+v", a)
+	}
+	if a := byName["name"]; a.Replace != "always" {
+		t.Errorf("name %+v", a)
+	}
+	if len(w.CreateKeysBy) != 1 || w.CreateKeysBy[0].Path != "widget-issue" {
+		t.Errorf("create_keys_by %+v", w.CreateKeysBy)
+	}
+
+	for name, tc := range map[string]struct {
+		edit func(*KindConfig)
+		want string
+	}{
+		"answer not a field": {func(k *KindConfig) {
+			k.CreateKeysBy = []CreateKeysCase{{When: map[string]string{"mode": "url"}, Path: "leaky-key"}}
+		}, `answers "private_key", which is not a field of the object`},
+		"when unknown": {func(k *KindConfig) {
+			k.CreateKeysBy = []CreateKeysCase{{When: map[string]string{"nope": "x"}, Path: "widget-issue"}}
+		}, `when names "nope"`},
+		"body unknown": {func(k *KindConfig) {
+			k.CreateKeysBy = []CreateKeysCase{{When: map[string]string{"mode": "url"}, Path: "widget-issue", Body: []string{"nope"}}}
+		}, `body names "nope"`},
+		"secret in schema": {func(k *KindConfig) {
+			k.CreateKeysBy = []CreateKeysCase{{When: map[string]string{"mode": "url"}, Path: "widget-issue", Secret: &KeysSecret{Field: "name"}}}
+		}, `secret "name" is in the schema`},
+		"optional_computed unknown": {func(k *KindConfig) { k.OptionalComputed = []string{"nope"} }, `optional_computed lists "nope"`},
+		"replace_on unknown":        {func(k *KindConfig) { k.ReplaceOn = []string{"nope"} }, `replace_on lists "nope"`},
+	} {
+		k := base()
+		tc.edit(&k)
+		if _, err := Load("testdata/openapi.json", &KindsFile{Kinds: []KindConfig{k, {Kind: "zone"}}}); err == nil || !strings.Contains(err.Error(), tc.want) {
+			t.Errorf("%s: err = %v, want %q", name, err, tc.want)
+		}
+	}
+}

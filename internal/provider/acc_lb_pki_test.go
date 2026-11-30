@@ -16,6 +16,7 @@ import (
 	"time"
 
 	"github.com/hashicorp/terraform-plugin-testing/helper/resource"
+	"github.com/hashicorp/terraform-plugin-testing/plancheck"
 )
 
 // Acceptance tests for group 6b of #9: the load balancer (lb_backend_pool,
@@ -146,4 +147,100 @@ resource "testudo_certificate_authority" "corp" {
 		resource.TestCheckResourceAttr("testudo_certificate_authority.corp", "source", "external"),
 		resource.TestCheckResourceAttr("testudo_certificate_authority.corp", "crl_urls.0", "http://pki.example.org/root-2.crl"),
 	))
+}
+
+// testLeafPEM makes a self-signed certificate for name and its private key
+// (PKCS#8), both PEM, for an imported certificate.
+func testLeafPEM(t *testing.T, name string) (chain, key string) {
+	t.Helper()
+	k, err := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
+	if err != nil {
+		t.Fatal(err)
+	}
+	tmpl := &x509.Certificate{
+		SerialNumber: big.NewInt(time.Now().UnixNano()),
+		Subject:      pkix.Name{CommonName: name},
+		DNSNames:     []string{name},
+		NotBefore:    time.Now().Add(-time.Hour),
+		NotAfter:     time.Now().Add(90 * 24 * time.Hour),
+		KeyUsage:     x509.KeyUsageDigitalSignature,
+		ExtKeyUsage:  []x509.ExtKeyUsage{x509.ExtKeyUsageServerAuth},
+	}
+	der, err := x509.CreateCertificate(rand.Reader, tmpl, tmpl, &k.PublicKey, k)
+	if err != nil {
+		t.Fatal(err)
+	}
+	pk, err := x509.MarshalPKCS8PrivateKey(k)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return string(pem.EncodeToMemory(&pem.Block{Type: "CERTIFICATE", Bytes: der})),
+		string(pem.EncodeToMemory(&pem.Block{Type: "PRIVATE KEY", Bytes: pk}))
+}
+
+// TestAccCertificate: one certificate issued by Testudo's own authority
+// (pki/issue) and one imported with its private key (pki/import, the key
+// write-only). No private key and no key_ref reaches state; new names
+// replace the issued certificate. ACME is left out: it would ask a real
+// authority on the internet.
+func TestAccCertificate(t *testing.T) {
+	accNeeds(t, "certificate")
+	issued, imported := accName("intra"), accName("shop")
+	host := imported + ".example.org"
+	chain, key := testLeafPEM(t, host)
+	cfg := func(domain string) string {
+		return accConfig(fmt.Sprintf(`
+resource "testudo_certificate" "issued" {
+  name    = %[1]q
+  source  = "internal_ca"
+  domains = [%[5]q]
+}
+
+resource "testudo_certificate" "imported" {
+  name       = %[2]q
+  source     = "import"
+  domains    = [%[3]q]
+  chain_pem  = %[4]q
+  key_pem_wo = %[6]q
+}
+`, issued, imported, host, chain, domain, key))
+	}
+	resource.Test(t, resource.TestCase{
+		PreCheck:                 func() { testAccPreCheck(t) },
+		ProtoV6ProviderFactories: testAccProtoV6ProviderFactories,
+		CheckDestroy:             accCheckDestroyed(t),
+		Steps: []resource.TestStep{
+			{
+				Config: cfg(issued + ".example.org"),
+				Check: resource.ComposeAggregateTestCheckFunc(
+					resource.TestCheckResourceAttrSet("testudo_certificate.issued", "chain_pem"),
+					resource.TestCheckResourceAttrSet("testudo_certificate.issued", "not_after"),
+					resource.TestCheckResourceAttr("testudo_certificate.imported", "domains.0", host),
+					accCheckNoSecretsInState(key),
+					accCheckSecretKept(t, "certificates", "testudo_certificate.issued"),
+					accCheckSecretKept(t, "certificates", "testudo_certificate.imported"),
+					accCheckNothingPending(t),
+				),
+			},
+			{
+				ResourceName:            "testudo_certificate.issued",
+				ImportState:             true,
+				ImportStateVerify:       true,
+				ImportStateVerifyIgnore: []string{"timeouts"},
+			},
+			{
+				Config: cfg(issued + "-2.example.org"),
+				ConfigPlanChecks: resource.ConfigPlanChecks{
+					PreApply: []plancheck.PlanCheck{
+						plancheck.ExpectResourceAction("testudo_certificate.issued", plancheck.ResourceActionReplace),
+						plancheck.ExpectResourceAction("testudo_certificate.imported", plancheck.ResourceActionNoop),
+					},
+				},
+				Check: resource.ComposeAggregateTestCheckFunc(
+					resource.TestCheckResourceAttr("testudo_certificate.issued", "domains.0", issued+"-2.example.org"),
+					accCheckNoSecretsInState(key),
+				),
+			},
+		},
+	})
 }

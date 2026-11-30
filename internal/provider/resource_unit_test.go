@@ -10,6 +10,7 @@ import (
 	"testing"
 
 	"github.com/hashicorp/terraform-plugin-testing/helper/resource"
+	"github.com/hashicorp/terraform-plugin-testing/plancheck"
 	"github.com/hashicorp/terraform-plugin-testing/terraform"
 )
 
@@ -562,6 +563,68 @@ resource "testudo_user" "u" {
 						return nil
 					},
 				),
+			},
+		},
+	})
+}
+
+// TestUnitCertificate: an internal_ca certificate gets its key and chain
+// from pki/issue; an imported one sends its chain and write-only key to
+// pki/import, keeps its configured domains, and never has the key in
+// state; changing the domains replaces the certificate.
+func TestUnitCertificate(t *testing.T) {
+	api, srv := newFakeAPI(t)
+	key := "-----BEGIN PRIVATE KEY-----\nc2VjcmV0LWtleQ==\n-----END PRIVATE KEY-----\n"
+	chain := "-----BEGIN CERTIFICATE-----\naW1wb3J0ZWQ=\n-----END CERTIFICATE-----\n"
+	cfg := func(internalDomain string) string {
+		return fakeProviderBlock(srv.URL) + fmt.Sprintf(`
+resource "testudo_certificate" "internal" {
+  name    = "intranet"
+  source  = "internal_ca"
+  domains = [%q]
+}
+
+resource "testudo_certificate" "imported" {
+  name       = "shop"
+  source     = "import"
+  domains    = ["shop.example.org"]
+  chain_pem  = %q
+  key_pem_wo = %q
+}
+`, internalDomain, chain, key)
+	}
+	resource.UnitTest(t, resource.TestCase{
+		ProtoV6ProviderFactories: testAccProtoV6ProviderFactories,
+		Steps: []resource.TestStep{
+			{
+				Config: cfg("intranet.example.org"),
+				Check: resource.ComposeAggregateTestCheckFunc(
+					resource.TestCheckResourceAttr("testudo_certificate.internal", "chain_pem", fakeIssuedChain),
+					resource.TestCheckResourceAttrSet("testudo_certificate.internal", "not_after"),
+					resource.TestCheckResourceAttr("testudo_certificate.imported", "domains.0", "shop.example.org"),
+					resource.TestCheckNoResourceAttr("testudo_certificate.imported", "key_pem_wo"),
+					accCheckNoSecretsInState(key, "pki-key-1", "pki-key-2"),
+					func(*terraform.State) error {
+						for _, v := range api.secrets {
+							if v == key {
+								return nil
+							}
+						}
+						return fmt.Errorf("the private key did not reach pki/import")
+					},
+				),
+			},
+			{
+				// New names: an issued certificate covers fixed names, so it
+				// is replaced.
+				Config: cfg("intranet2.example.org"),
+				ConfigPlanChecks: resource.ConfigPlanChecks{
+					PreApply: []plancheck.PlanCheck{
+						plancheck.ExpectResourceAction("testudo_certificate.internal", plancheck.ResourceActionReplace),
+						plancheck.ExpectResourceAction("testudo_certificate.imported", plancheck.ResourceActionNoop),
+					},
+				},
+				Check: resource.TestCheckResourceAttr("testudo_certificate.internal", "domains.0", "intranet2.example.org"),
 			},
 		},
 	})

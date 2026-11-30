@@ -210,6 +210,29 @@ func EmitKind(k *Kind) ([]byte, error) {
 	if k.CreateKeys != "" {
 		e.p("\tCreateKeys: %q,\n", k.CreateKeys)
 	}
+	if len(k.CreateKeysBy) > 0 {
+		e.p("\tCreateKeysBy: []createKeysCase{\n")
+		for _, c := range k.CreateKeysBy {
+			keys := make([]string, 0, len(c.When))
+			for f := range c.When {
+				keys = append(keys, f)
+			}
+			sort.Strings(keys)
+			e.p("\t\t{When: map[string]string{")
+			for _, f := range keys {
+				e.p("%q: %q, ", f, c.When[f])
+			}
+			e.p("}, Path: %q", c.Path)
+			if len(c.Body) > 0 {
+				e.p(", Body: []string{%s}", strings.Join(goQuoteAll(c.Body), ", "))
+			}
+			if c.Secret != nil {
+				e.p(", Secret: %q, SecretAttr: %q", c.Secret.Field, c.Secret.Field+"_wo")
+			}
+			e.p("},\n")
+		}
+		e.p("\t},\n")
+	}
 	e.p("}\n\n")
 
 	e.p("func new%sResource() resource.Resource {\n\treturn &objectResource{kind: %s, schema: %sResourceSchema, validators: %sConfigValidators}\n}\n\n", g, spec, lowerFirst(g), lowerFirst(g))
@@ -327,6 +350,9 @@ func (e *emitter) specAttrs(attrs []*Attr) {
 		if a.SetOnCreate {
 			e.p(", SetOnCreate: true")
 		}
+		if a.KeysOnly {
+			e.p(", KeysOnly: true")
+		}
 		if len(a.Attrs) > 0 {
 			e.p(", Attrs: ")
 			e.specAttrs(a.Attrs)
@@ -435,21 +461,25 @@ func (e *emitter) resourceAttr(a *Attr) {
 		e.trackValidators(a.Validators)
 		e.p("Validators: []validator.%s{%s}, ", vtype, strings.Join(a.Validators, ", "))
 	}
-	if a.UseStateForUnknown {
-		switch a.Type {
-		case TString:
-			e.use(pkgPlanMod, "")
-			e.use(pkgStringPlan, "")
-			e.p("PlanModifiers: []planmodifier.String{stringplanmodifier.UseStateForUnknown()}, ")
-		case TInt64:
-			e.use(pkgPlanMod, "")
-			e.use(pkgInt64Plan, "")
-			e.p("PlanModifiers: []planmodifier.Int64{int64planmodifier.UseStateForUnknown()}, ")
-		case TObject:
-			e.use(pkgPlanMod, "")
-			e.use(pkgObjectPlan, "")
-			e.p("PlanModifiers: []planmodifier.Object{objectplanmodifier.UseStateForUnknown()}, ")
-		}
+	var mods []string
+	stem, pkg := map[Type][2]string{TString: {"String", "stringplanmodifier"}, TInt64: {"Int64", "int64planmodifier"},
+		TObject: {"Object", "objectplanmodifier"}, TList: {"List", "listplanmodifier"}, TSet: {"Set", "setplanmodifier"},
+		TBool: {"Bool", "boolplanmodifier"}}[a.Type][0], map[Type][2]string{TString: {"String", "stringplanmodifier"}, TInt64: {"Int64", "int64planmodifier"},
+		TObject: {"Object", "objectplanmodifier"}, TList: {"List", "listplanmodifier"}, TSet: {"Set", "setplanmodifier"},
+		TBool: {"Bool", "boolplanmodifier"}}[a.Type][1]
+	if a.UseStateForUnknown && pkg != "" {
+		mods = append(mods, pkg+".UseStateForUnknown()")
+	}
+	switch {
+	case a.Replace == "always" && pkg != "":
+		mods = append(mods, pkg+".RequiresReplace()")
+	case a.Replace == "configured" && pkg != "":
+		mods = append(mods, pkg+".RequiresReplaceIfConfigured()")
+	}
+	if len(mods) > 0 {
+		e.use(pkgPlanMod, "")
+		e.use(pkgFramework+pkg, "")
+		e.p("PlanModifiers: []planmodifier.%s{%s}, ", stem, strings.Join(mods, ", "))
 	}
 	if a.Default != "" {
 		switch {
