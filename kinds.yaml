@@ -133,3 +133,10 @@ kinds:
   - kind: captive_portal
   - kind: voucher_batch
     rename: { count: voucher_count } # "count" is reserved by Terraform
+  # Group 6d: security and intelligence.
+  - kind: ips_policy
+  - kind: ips_rule_source
+  - kind: intel_source
+  - kind: check_exception
+  - kind: policy_set
+  - kind: policy_set_instance
