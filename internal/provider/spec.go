@@ -38,6 +38,9 @@ type createKeysCase struct {
 	Body       []string
 	Secret     string
 	SecretAttr string
+	// VersionAttr: when it changes, an update makes the call again and
+	// sends the new hidden fields instead of the mask.
+	VersionAttr string
 }
 
 // valueType is the Terraform type of an attribute.

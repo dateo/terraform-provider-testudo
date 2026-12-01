@@ -629,3 +629,68 @@ resource "testudo_certificate" "imported" {
 		},
 	})
 }
+
+// TestUnitOIDCClientSecret: the client secret goes to oidc/client-secret,
+// the provider object gets only the entry's name, an update without a new
+// version keeps the entry (the mask), and a new version stores a new
+// secret and points the provider at it. No secret reaches state.
+func TestUnitOIDCClientSecret(t *testing.T) {
+	api, srv := newFakeAPI(t)
+	cfg := func(secret string, version int, claim string) string {
+		return fakeProviderBlock(srv.URL) + fmt.Sprintf(`
+resource "testudo_oidc_provider" "idp" {
+  name              = "corp"
+  issuer            = "https://idp.example.org"
+  client_id         = "testudo"
+  redirect_url      = "https://fw.example.org/oidc/callback"
+  username_claim    = %q
+  secret_wo         = %q
+  secret_wo_version = %d
+}
+`, claim, secret, version)
+	}
+	ref := func() any {
+		api.mu.Lock()
+		defer api.mu.Unlock()
+		for _, o := range api.objects["oidc-providers"] {
+			return o["client_secret_ref"]
+		}
+		return nil
+	}
+	expect := func(want, secret string) resource.TestCheckFunc {
+		return func(*terraform.State) error {
+			if got := ref(); got != want || api.secrets[want] != secret {
+				return fmt.Errorf("client_secret_ref %v (want %s), store holds %q", got, want, api.secrets[want])
+			}
+			return nil
+		}
+	}
+	resource.UnitTest(t, resource.TestCase{
+		ProtoV6ProviderFactories: testAccProtoV6ProviderFactories,
+		Steps: []resource.TestStep{
+			{
+				Config: cfg("first-client-secret", 1, "preferred_username"),
+				Check: resource.ComposeAggregateTestCheckFunc(
+					resource.TestCheckNoResourceAttr("testudo_oidc_provider.idp", "secret_wo"),
+					accCheckNoSecretsInState("first-client-secret", "oidc-1"),
+					expect("oidc-1", "first-client-secret"),
+				),
+			},
+			{
+				// Without a new version the entry stays.
+				Config: cfg("first-client-secret", 1, "email"),
+				Check: resource.ComposeAggregateTestCheckFunc(
+					resource.TestCheckResourceAttr("testudo_oidc_provider.idp", "username_claim", "email"),
+					expect("oidc-1", "first-client-secret"),
+				),
+			},
+			{
+				Config: cfg("second-client-secret", 2, "email"),
+				Check: resource.ComposeAggregateTestCheckFunc(
+					accCheckNoSecretsInState("first-client-secret", "second-client-secret", "oidc-1", "oidc-2"),
+					expect("oidc-2", "second-client-secret"),
+				),
+			},
+		},
+	})
+}

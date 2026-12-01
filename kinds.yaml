@@ -108,3 +108,28 @@ kinds:
           description: The certificate's private key, PEM-encoded (source = "import").
     optional_computed: [chain_pem]
     replace_on: [source, domains, chain_pem]
+  # Group 6c of #9: AAA and NAC. The old inline secrets (bind_password,
+  # secret, smtp_password) are credentials now and hidden here. An OIDC
+  # provider's client secret goes to the node's secret store by
+  # oidc/client-secret; Terraform holds it write-only.
+  - kind: ldap_directory
+  - kind: oidc_provider
+    create_keys_by:
+      - path: oidc/client-secret
+        secret:
+          field: secret
+          rotate: true
+          description: The client secret the identity provider gave Testudo.
+  - kind: saml_provider
+  - kind: radius_server
+  - kind: radius_client
+  - kind: radius_accounting
+    plural: radius_accounting_configs
+  - kind: tacacs_server
+  - kind: nac_endpoint
+  - kind: nac_policy
+  - kind: nac_role
+  - kind: nac_scope
+  - kind: captive_portal
+  - kind: voucher_batch
+    rename: { count: voucher_count } # "count" is reserved by Terraform

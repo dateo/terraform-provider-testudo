@@ -53,7 +53,7 @@ var fakeMatchFields = []string{"from_addresses", "to_addresses", "services"}
 // fakeSecretFields are secrets Testudo holds: it answers with the mask, keeps
 // the stored value when an update sends the mask, and clears it when an
 // update leaves it out (model.KeepMaskedSecrets).
-var fakeSecretFields = []string{"key_ref", "preshared_ref", "psk"}
+var fakeSecretFields = []string{"key_ref", "preshared_ref", "psk", "client_secret_ref"}
 
 // fakeIssuedChain is the chain POST /pki/issue answers in the fake.
 const fakeIssuedChain = "-----BEGIN CERTIFICATE-----\nZmFrZQ==\n-----END CERTIFICATE-----\n"
@@ -110,6 +110,20 @@ func (f *fakeAPI) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		}
 		w.WriteHeader(http.StatusCreated)
 		_ = json.NewEncoder(w).Encode(out)
+		return
+	case p == "oidc/client-secret" && r.Method == http.MethodPost:
+		// The secret store only: not a change of the model.
+		var in struct {
+			Secret string `json:"secret"`
+		}
+		if json.NewDecoder(r.Body).Decode(&in) != nil || strings.TrimSpace(in.Secret) == "" {
+			problem(w, 400, "bad_request", "give the secret")
+			return
+		}
+		ref := fmt.Sprintf("oidc-%d", len(f.secrets)+1)
+		f.secrets[ref] = strings.TrimSpace(in.Secret)
+		w.WriteHeader(http.StatusCreated)
+		_ = json.NewEncoder(w).Encode(map[string]string{"client_secret_ref": ref})
 		return
 	case p == "wg/tunnel-key" && r.Method == http.MethodPost:
 		w.WriteHeader(http.StatusCreated)
@@ -206,6 +220,10 @@ func (f *fakeAPI) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			problem(w, 400, "bad_request", `model: decode user: json: unknown field "password"`)
 			return
 		}
+		if _, ok := in["secret"]; ok && seg == "oidc-providers" {
+			problem(w, 400, "bad_request", `model: decode oidc_provider: json: unknown field "secret"`)
+			return
+		}
 		if seg == "credentials" {
 			// The value is write-only: Testudo keeps it in the secret
 			// store and the object only says that it is set.
@@ -239,6 +257,10 @@ func (f *fakeAPI) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		_ = json.NewDecoder(r.Body).Decode(&in)
 		if _, ok := in["password"]; ok && seg == "users" {
 			problem(w, 400, "bad_request", `model: decode user: json: unknown field "password"`)
+			return
+		}
+		if _, ok := in["secret"]; ok && seg == "oidc-providers" {
+			problem(w, 400, "bad_request", `model: decode oidc_provider: json: unknown field "secret"`)
 			return
 		}
 		if _, ok := in["value"]; ok && seg == "credentials" {

@@ -17,12 +17,14 @@ import (
 // Testudo stores them, so a normalisation would show as a failure.
 
 // accLifecycle is the step list every kind runs: create, import, update in
-// place. update is the configuration after the change.
+// place. update is the configuration after the change. An import has no
+// write-only version (it is Terraform's own count), so those are ignored.
 func accLifecycle(t *testing.T, create, update string, address []string, checkCreate, checkUpdate resource.TestCheckFunc) resource.TestCase {
 	steps := []resource.TestStep{{Config: create, Check: resource.ComposeAggregateTestCheckFunc(checkCreate, accCheckNothingPending(t))}}
 	for _, a := range address {
 		steps = append(steps, resource.TestStep{
-			ResourceName: a, ImportState: true, ImportStateVerify: true, ImportStateVerifyIgnore: []string{"timeouts"},
+			ResourceName: a, ImportState: true, ImportStateVerify: true,
+			ImportStateVerifyIgnore: []string{"timeouts", "secret_wo_version"},
 		})
 	}
 	var checks []plancheck.PlanCheck

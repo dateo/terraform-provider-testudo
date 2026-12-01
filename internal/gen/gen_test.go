@@ -419,10 +419,31 @@ func TestCreateKeysByAndReplace(t *testing.T) {
 		t.Errorf("create_keys_by %+v", w.CreateKeysBy)
 	}
 
+	// A case without when always applies; rotate adds a version.
+	kc = base()
+	kc.CreateKeysBy = []CreateKeysCase{{Path: "widget-issue", Secret: &KeysSecret{Field: "cert_key", Rotate: true}}}
+	kinds, err = Load("testdata/openapi.json", &KindsFile{Kinds: []KindConfig{kc, {Kind: "zone"}}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	byName = map[string]*Attr{}
+	for _, a := range kinds[0].Attrs {
+		byName[a.Name] = a
+	}
+	if a, v := byName["cert_key_wo"], byName["cert_key_wo_version"]; a == nil || v == nil || a.VersionAttr != v.Name || !v.WOVersion || v.Type != TInt64 {
+		t.Errorf("rotate: cert_key_wo %+v, version %+v", a, v)
+	}
+	if c := kinds[0].CreateKeysBy; len(c) != 1 || len(c[0].When) != 0 {
+		t.Errorf("no when: %+v", c)
+	}
+
 	for name, tc := range map[string]struct {
 		edit func(*KindConfig)
 		want string
 	}{
+		"no path": {func(k *KindConfig) {
+			k.CreateKeysBy = []CreateKeysCase{{When: map[string]string{"mode": "url"}}}
+		}, `needs a path`},
 		"answer not a field": {func(k *KindConfig) {
 			k.CreateKeysBy = []CreateKeysCase{{When: map[string]string{"mode": "url"}, Path: "leaky-key"}}
 		}, `answers "private_key", which is not a field of the object`},
