@@ -69,6 +69,12 @@ var generatedResources = []func() resource.Resource{
 	newNacScopeResource,
 	newCaptivePortalResource,
 	newVoucherBatchResource,
+	newIpsPolicyResource,
+	newIpsRuleSourceResource,
+	newIntelSourceResource,
+	newCheckExceptionResource,
+	newPolicySetResource,
+	newPolicySetInstanceResource,
 }
 
 // generatedDataSources are their data sources.
@@ -193,4 +199,16 @@ var generatedDataSources = []func() datasource.DataSource{
 	newCaptivePortalsDataSource,
 	newVoucherBatchDataSource,
 	newVoucherBatchesDataSource,
+	newIpsPolicyDataSource,
+	newIpsPoliciesDataSource,
+	newIpsRuleSourceDataSource,
+	newIpsRuleSourcesDataSource,
+	newIntelSourceDataSource,
+	newIntelSourcesDataSource,
+	newCheckExceptionDataSource,
+	newCheckExceptionsDataSource,
+	newPolicySetDataSource,
+	newPolicySetsDataSource,
+	newPolicySetInstanceDataSource,
+	newPolicySetInstancesDataSource,
 }
