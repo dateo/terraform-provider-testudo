@@ -50,7 +50,7 @@ make testacc
 scripts/testenv.sh down
 ```
 
-`up` always starts from an empty model, so running it again resets the target. In GitHub Actions, the `testacc` job reads `noahzmr/testudo` with the `TESTUDO_REPO_TOKEN` secret, a token with read access to that repository.
+`up` always starts from an empty model. While the target is running, `up` refuses, so it cannot cut off a test run that is using it; `scripts/testenv.sh up --force` replaces it, which is the reset between runs. In GitHub Actions, the `testacc` job reads `noahzmr/testudo` with the `TESTUDO_REPO_TOKEN` secret, a token with read access to that repository.
 
 ### The API schema
 

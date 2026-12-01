@@ -21,6 +21,10 @@ All notable changes to this provider are documented here. The format follows
 - Security and intelligence kinds: `testudo_ips_policy`, `testudo_ips_rule_source`, `testudo_intel_source`, `testudo_check_exception`, `testudo_policy_set` (with its rules) and `testudo_policy_set_instance`, with their data sources. A rule or intelligence source's `token` is a secret Testudo holds and not an attribute; a source that needs a key names a credential.
 - Infrastructure kinds: `testudo_snmp_agent`, `testudo_snmp_user`, `testudo_snmp_profile`, `testudo_network_device`, `testudo_infra_discovery`, `testudo_scan_schedule`, `testudo_log_export`, `testudo_firmware_baseline`, `testudo_device_class`, `testudo_device_merge`, `testudo_wireless_controller` and `testudo_fence_device`, with their data sources. SNMP passwords, the controller's and the fence device's passwords are credentials; the old inline fields are hidden. A profile's `version` is the SNMP version (`v3` or `v2c`); like every object's revision, the one for If-Match comes from the ETag.
 
+### Development
+
+- `scripts/testenv.sh up` refuses while the test target is running, since replacing it invalidates the token of a test run that is using it. `up --force` replaces it.
+
 ## 0.1.0 (2026-11-30)
 
 The first release. It manages zones, aliases and filter rules of a Testudo firewall, built from Testudo's API schema at `5c1b122`.
