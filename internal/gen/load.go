@@ -37,7 +37,7 @@ type KindConfig struct {
 	Rename map[string]string `yaml:"rename,omitempty"`
 	// Matches lists array fields that Testudo sends as Match objects
 	// ({"ref"}, {"literal"}, "negate") although the schema describes them
-	// as arrays of reference strings (noahzmr/testudo#39). They become a
+	// as arrays of reference strings (dateo/testudo#39). They become a
 	// list of {ref, literal, negate}. Remove an entry once the schema says
 	// so itself: the generator then refuses it.
 	Matches []string `yaml:"matches,omitempty"`

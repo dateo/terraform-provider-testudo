@@ -31,7 +31,7 @@ resource "testudo_credential" %[1]q {
 }
 
 // TestAccSNMP: an SNMPv3 user and an agent on an interface. (snmp_profile
-// waits for noahzmr/testudo#46.)
+// waits for dateo/testudo#46.)
 func TestAccSNMP(t *testing.T) {
 	accNeeds(t, "credential", "snmp_user", "snmp_agent")
 	node, dev := accForeignNode(t), accDevice("sn")
@@ -86,7 +86,7 @@ resource "testudo_snmp_agent" "mgmt" {
 
 // TestAccNetworkInventory: a firmware baseline, a device class and a
 // merge of two inventory devices. (network_device and infra_discovery need
-// an SNMP profile, which waits for noahzmr/testudo#46.)
+// an SNMP profile, which waits for dateo/testudo#46.)
 func TestAccNetworkInventory(t *testing.T) {
 	accNeeds(t, "firmware_baseline", "device_class", "device_merge")
 	base, class, merge := accName("fw"), accName("cls"), accName("merge")

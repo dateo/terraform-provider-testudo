@@ -7,7 +7,7 @@
 #   plural: name of the list data source (default: the API path segment)
 #   rename: API field -> Terraform attribute, for names Terraform reserves
 #   matches: fields Testudo sends as Match objects ({ref, literal, negate})
-#            although the schema says reference strings (noahzmr/testudo#39)
+#            although the schema says reference strings (dateo/testudo#39)
 kinds:
   - kind: zone
   - kind: alias
@@ -140,7 +140,7 @@ kinds:
   - kind: check_exception
   - kind: policy_set
   - kind: policy_set_instance
-  # Group 6e: infrastructure. snmp_profile waits for noahzmr/testudo#46
+  # Group 6e: infrastructure. snmp_profile waits for dateo/testudo#46
   # (its version field hides the object's revision, so a profile cannot be
   # updated or deleted); network_device and infra_discovery need a profile.
   - kind: snmp_agent

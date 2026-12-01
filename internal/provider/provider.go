@@ -68,7 +68,7 @@ func (p *testudoProvider) Metadata(_ context.Context, _ provider.MetadataRequest
 
 func (p *testudoProvider) Schema(_ context.Context, _ provider.SchemaRequest, resp *provider.SchemaResponse) {
 	resp.Schema = schema.Schema{
-		MarkdownDescription: "The testudo provider manages the configuration model of a [Testudo](https://github.com/noahzmr/testudo) firewall through its REST API.",
+		MarkdownDescription: "The testudo provider manages the configuration model of a [Testudo](https://github.com/dateo/testudo) firewall through its REST API.",
 		Attributes: map[string]schema.Attribute{
 			"endpoint": schema.StringAttribute{
 				MarkdownDescription: "Base URL of the Testudo API, such as `https://fw.example.net:8443`. A trailing `/api/v1` is accepted. Falls back to `" + envEndpoint + "`.",
