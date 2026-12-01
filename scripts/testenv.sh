@@ -5,14 +5,18 @@
 #
 #   scripts/testenv.sh up     build Testudo at api/SOURCE, start a fresh
 #                             instance, create an API token
+#   scripts/testenv.sh up --force
+#                             the same, replacing a running instance
 #   scripts/testenv.sh env    print the export lines for the tests
 #   scripts/testenv.sh logs   print Testudo's log
 #   scripts/testenv.sh down   remove the instance
 #
 #   eval "$(scripts/testenv.sh env)" && make testacc
 #
-# `up` always starts from an empty model: it removes a running instance
-# first. That is the reset between test runs.
+# `up` always starts from an empty model. It refuses while an instance is
+# running: replacing it would cut off a test run that uses it (its token
+# is gone with it). `up --force` replaces it; that is the reset between
+# test runs.
 #
 # Testudo's source (the commit in api/SOURCE) comes from, in this order:
 #   TESTUDO_SRC         a local clone that has the commit
@@ -123,7 +127,12 @@ create_token() {
 }
 
 up() {
+	local force=${1:-}
+	[[ -z "$force" || "$force" == "--force" ]] || die "usage: scripts/testenv.sh up [--force]"
 	command -v "$docker" >/dev/null || die "$docker not found: the test target runs in a container"
+	if [[ -z "$force" ]] && "$docker" inspect -f '{{.State.Running}}' "$name" 2>/dev/null | grep -q true; then
+		die "$name is running (since $("$docker" inspect -f '{{.State.StartedAt}}' "$name")); a test run may be using it. Replace it with: scripts/testenv.sh up --force"
+	fi
 	command -v go >/dev/null || die "go not found: testudo is built from source"
 	local bin token
 	bin=$(build_testudo)
@@ -153,12 +162,12 @@ EOF
 }
 
 case "${1:-}" in
-up) up ;;
+up) up "${2:-}" ;;
 down) down ;;
 env)
 	[[ -f "$dir/env" ]] || die "not running; run scripts/testenv.sh up"
 	cat "$dir/env"
 	;;
 logs) "$docker" logs "$name" ;;
-*) die "usage: scripts/testenv.sh up|down|env|logs" ;;
+*) die "usage: scripts/testenv.sh up [--force]|down|env|logs" ;;
 esac

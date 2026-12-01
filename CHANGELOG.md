@@ -20,6 +20,10 @@ All notable changes to this provider are documented here. The format follows
 - AAA and NAC kinds: `testudo_ldap_directory`, `testudo_oidc_provider`, `testudo_saml_provider`, `testudo_radius_server`, `testudo_radius_client`, `testudo_radius_accounting` (list: `testudo_radius_accounting_configs`), `testudo_tacacs_server`, `testudo_nac_role`, `testudo_nac_policy`, `testudo_nac_scope`, `testudo_nac_endpoint`, `testudo_captive_portal` and `testudo_voucher_batch` (the API's `count` is `voucher_count`, a name Terraform reserves), with their data sources. Bind passwords and shared secrets are credentials; the old inline fields are hidden. An OIDC provider's client secret is write-only (`secret_wo`, Terraform 1.11 or later): it goes to the node by `POST /oidc/client-secret`, only the name of its entry reaches the provider object and never state, and raising `secret_wo_version` stores a new one.
 - Security and intelligence kinds: `testudo_ips_policy`, `testudo_ips_rule_source`, `testudo_intel_source`, `testudo_check_exception`, `testudo_policy_set` (with its rules) and `testudo_policy_set_instance`, with their data sources. A rule or intelligence source's `token` is a secret Testudo holds and not an attribute; a source that needs a key names a credential.
 
+### Development
+
+- `scripts/testenv.sh up` refuses while the test target is running, since replacing it invalidates the token of a test run that is using it. `up --force` replaces it.
+
 ## 0.1.0 (2026-11-30)
 
 The first release. It manages zones, aliases and filter rules of a Testudo firewall, built from Testudo's API schema at `5c1b122`.
