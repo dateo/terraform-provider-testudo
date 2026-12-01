@@ -1,6 +1,6 @@
 # Terraform provider for Testudo
 
-Manage the configuration model of a [Testudo](https://github.com/noahzmr/testudo) firewall (zones, aliases, filter rules, and later every model kind) with Terraform or OpenTofu.
+Manage the configuration model of a [Testudo](https://github.com/dateo/testudo) firewall (zones, aliases, filter rules, and later every model kind) with Terraform or OpenTofu.
 
 ```hcl
 terraform {
@@ -44,21 +44,21 @@ provider "testudo" {
 `scripts/testenv.sh` runs a Testudo for the acceptance tests in a container with its own network namespace. It builds Testudo at the commit in `api/SOURCE` and creates an API token over Testudo's control socket. It needs Docker (or Podman with `DOCKER=podman`) and Go.
 
 ```sh
-TESTUDO_SRC=../../noahzmr/testudo scripts/testenv.sh up   # or TESTUDO_REPO=git@github.com:noahzmr/testudo.git
+TESTUDO_SRC=../../dateo/testudo scripts/testenv.sh up   # or TESTUDO_REPO=git@github.com:dateo/testudo.git
 eval "$(scripts/testenv.sh env)"                           # TESTUDO_ENDPOINT, TESTUDO_TOKEN, TESTUDO_INSECURE=1
 make testacc
 scripts/testenv.sh down
 ```
 
-`up` always starts from an empty model. While the target is running, `up` refuses, so it cannot cut off a test run that is using it; `scripts/testenv.sh up --force` replaces it, which is the reset between runs. In GitHub Actions, the `testacc` job reads `noahzmr/testudo` with the `TESTUDO_REPO_TOKEN` secret, a token with read access to that repository.
+`up` always starts from an empty model. While the target is running, `up` refuses, so it cannot cut off a test run that is using it; `scripts/testenv.sh up --force` replaces it, which is the reset between runs. In GitHub Actions, the `testacc` job reads `dateo/testudo` with the `TESTUDO_REPO_TOKEN` secret, a token with read access to that repository.
 
 ### The API schema
 
 `api/openapi.json` is a copy of Testudo's `internal/model/schema/openapi.json`; `api/SOURCE` records the Testudo commit it came from. Update it with
 
 ```sh
-scripts/sync-schema.sh v1.2.3                                 # clones noahzmr/testudo
-TESTUDO_SRC=../../noahzmr/testudo scripts/sync-schema.sh main # uses a local clone
+scripts/sync-schema.sh v1.2.3                                 # clones dateo/testudo
+TESTUDO_SRC=../../dateo/testudo scripts/sync-schema.sh main # uses a local clone
 ```
 
 ### Using a local build

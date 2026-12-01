@@ -6,7 +6,7 @@ description: |-
 
 # Testudo Provider
 
-The testudo provider manages the configuration model of a [Testudo](https://github.com/noahzmr/testudo) firewall through its REST API.
+The testudo provider manages the configuration model of a [Testudo](https://github.com/dateo/testudo) firewall through its REST API.
 
 ## Example Usage
 
