@@ -66,6 +66,11 @@ type KindConfig struct {
 	// schema: a credential's value. It becomes <field>_wo (write-only,
 	// never in state) and <field>_wo_version.
 	WriteOnlyValue *WriteOnlyValue `yaml:"write_only_value,omitempty"`
+	// DataSourceOnly serves the kind as data sources only, no resource:
+	// for objects where a wrong apply or destroy would do harm Terraform
+	// should not risk (a cluster's membership or failover), or that the
+	// engine keeps itself.
+	DataSourceOnly bool `yaml:"data_source_only,omitempty"`
 }
 
 // CreateKeysCase is one conditional pre-create call.
@@ -241,6 +246,8 @@ type Kind struct {
 	CreateKeys string
 	// CreateKeysBy is KindConfig.CreateKeysBy.
 	CreateKeysBy []CreateKeysCase
+	// DataSourceOnly is KindConfig.DataSourceOnly.
+	DataSourceOnly bool
 }
 
 // Type is the Terraform type of an attribute.
@@ -339,6 +346,10 @@ func Load(schemaPath string, kinds *KindsFile) ([]*Kind, error) {
 		if err != nil {
 			return nil, fmt.Errorf("kind %s: %w", kc.Kind, err)
 		}
+		if kc.DataSourceOnly && (kc.CreateKeys != "" || len(kc.Computed) > 0 || len(kc.CreateKeysBy) > 0 ||
+			len(kc.OptionalComputed) > 0 || len(kc.ReplaceOn) > 0 || kc.WriteOnlyValue != nil) {
+			return nil, fmt.Errorf("kind %s: data_source_only has no resource, so create_keys, computed, create_keys_by, optional_computed, replace_on and write_only_value do not apply", kc.Kind)
+		}
 		s := doc.Components.Schemas[schemaName]
 		b := &builder{kind: kc, schema: s, tfNames: tfNames, matches: map[string]bool{}, used: map[string]bool{}, computed: map[string]bool{},
 			optComputed: map[string]bool{}, replace: map[string]bool{}}
@@ -355,13 +366,14 @@ func Load(schemaPath string, kinds *KindsFile) ([]*Kind, error) {
 			b.computed[c] = true
 		}
 		k := &Kind{
-			XKind:       kc.Kind,
-			Schema:      schemaName,
-			TFName:      tfNames[kc.Kind],
-			Plural:      firstNonEmpty(kc.Plural, strings.ReplaceAll(seg, "-", "_")),
-			Path:        seg,
-			Label:       strings.ReplaceAll(kc.Kind, "_", " "),
-			Description: firstNonEmpty(s.Description, s.Title),
+			XKind:          kc.Kind,
+			Schema:         schemaName,
+			TFName:         tfNames[kc.Kind],
+			Plural:         firstNonEmpty(kc.Plural, strings.ReplaceAll(seg, "-", "_")),
+			Path:           seg,
+			Label:          strings.ReplaceAll(kc.Kind, "_", " "),
+			Description:    firstNonEmpty(s.Description, s.Title),
+			DataSourceOnly: kc.DataSourceOnly,
 		}
 		if k.Plural == k.TFName {
 			return nil, fmt.Errorf("kind %s: the list data source would be named like the single one; set plural in kinds.yaml", kc.Kind)

@@ -38,6 +38,14 @@ import (
 // fabric. scripts/testenv.sh starts a standalone target.
 func accForeignNode(t *testing.T) string {
 	t.Helper()
+	node, _ := accForeignNodeAndSite(t)
+	return node
+}
+
+// accForeignNodeAndSite is accForeignNode that also returns the site's
+// scope ("site:<id>").
+func accForeignNodeAndSite(t *testing.T) (node, site string) {
+	t.Helper()
 	if os.Getenv(resource.EnvTfAcc) == "" {
 		t.Skipf("acceptance tests run with %s=1", resource.EnvTfAcc)
 	}
@@ -52,15 +60,15 @@ func accForeignNode(t *testing.T) string {
 		t.Skipf("the target has %d cluster node(s): this test adds a node of its own and needs a standalone target (scripts/testenv.sh)", len(nodes))
 	}
 	name := accName("node")
-	site := accCreate(t, "sites", client.Object{"name": accName("site"), "scope": "global", "location": "terraform acceptance test"})
-	node := accCreate(t, "cluster-nodes", client.Object{
-		"name": name, "hostname": name + ".invalid", "address": "192.0.2.250", "site": site, "scope": "global",
+	siteID := accCreate(t, "sites", client.Object{"name": accName("site"), "scope": "global", "location": "terraform acceptance test"})
+	nodeID := accCreate(t, "cluster-nodes", client.Object{
+		"name": name, "hostname": name + ".invalid", "address": "192.0.2.250", "site": siteID, "scope": "global",
 	})
 	t.Cleanup(func() {
-		accDelete(t, "cluster-nodes", node)
-		accDelete(t, "sites", site)
+		accDelete(t, "cluster-nodes", nodeID)
+		accDelete(t, "sites", siteID)
 	})
-	return "node:" + node
+	return "node:" + nodeID, "site:" + siteID
 }
 
 // accDevice is a short device name: kernel names have at most 15

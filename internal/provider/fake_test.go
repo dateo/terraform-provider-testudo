@@ -81,9 +81,10 @@ func (f *fakeAPI) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	switch {
 	case p == "whoami":
 		may := map[string]any{}
-		for _, nr := range generatedResources {
-			if or, ok := nr().(*objectResource); ok {
-				may[or.kind.TypeName] = map[string]any{"view": true, "create": true, "delete": true}
+		// Every kind, also those served as data sources only.
+		for _, nd := range generatedDataSources {
+			if od, ok := nd().(*objectDataSource); ok {
+				may[od.kind.TypeName] = map[string]any{"view": true, "create": true, "delete": true}
 			}
 		}
 		_ = json.NewEncoder(w).Encode(map[string]any{"name": "terraform", "permissions": []string{"*:write"}, "may": may})

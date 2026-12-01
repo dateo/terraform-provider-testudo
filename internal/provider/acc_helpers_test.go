@@ -206,6 +206,27 @@ func accConfig(parts ...string) string {
 	return "provider \"testudo\" {}\n" + strings.Join(parts, "\n")
 }
 
+// accMayView skips a test when the target's token may not view every kind
+// it names (whoami's may): for tests that only read.
+func accMayView(t *testing.T, kinds ...string) {
+	t.Helper()
+	if os.Getenv(resource.EnvTfAcc) == "" {
+		t.Skipf("acceptance tests run with %s=1", resource.EnvTfAcc)
+	}
+	testAccPreCheck(t)
+	ctx, cancel := accCtx()
+	defer cancel()
+	id, err := accClient(t).Whoami(ctx)
+	if err != nil {
+		t.Fatalf("whoami: %v", err)
+	}
+	for _, k := range kinds {
+		if !id.May[k].View {
+			t.Skipf("the token may not view %s here", k)
+		}
+	}
+}
+
 // accNeeds skips a test when the target's token may not create and delete
 // every kind it names (whoami's may). A lab token scoped to some areas
 // runs the tests it can and skips the rest, with the reason.
