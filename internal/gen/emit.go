@@ -194,11 +194,13 @@ func EmitKind(k *Kind) ([]byte, error) {
 	gp := goName(k.Plural)
 	spec := lowerFirst(g) + "Kind"
 	e.use(pkgContext, "")
-	e.use(pkgResource, "")
-	e.use(pkgRSchema, "rschema")
 	e.use(pkgDataSource, "")
 	e.use(pkgDSchema, "dschema")
-	e.use(pkgTimeouts, "")
+	if !k.DataSourceOnly {
+		e.use(pkgResource, "")
+		e.use(pkgRSchema, "rschema")
+		e.use(pkgTimeouts, "")
+	}
 
 	e.p("// %s is the %s kind (schema %s, /api/v1/%s).\n", spec, k.XKind, k.Schema, k.Path)
 	e.p("var %s = &kindSpec{\n\tTypeName: %q,\n\tPluralName: %q,\n\tPath: %q,\n\tLabel: %q,\n\tAttrs: ", spec, k.TFName, k.Plural, k.Path, k.Label)
@@ -238,10 +240,20 @@ func EmitKind(k *Kind) ([]byte, error) {
 	}
 	e.p("}\n\n")
 
-	e.p("func new%sResource() resource.Resource {\n\treturn &objectResource{kind: %s, schema: %sResourceSchema, validators: %sConfigValidators}\n}\n\n", g, spec, lowerFirst(g), lowerFirst(g))
+	if !k.DataSourceOnly {
+		e.p("func new%sResource() resource.Resource {\n\treturn &objectResource{kind: %s, schema: %sResourceSchema, validators: %sConfigValidators}\n}\n\n", g, spec, lowerFirst(g), lowerFirst(g))
+	}
 	e.p("func new%sDataSource() datasource.DataSource {\n\treturn &objectDataSource{kind: %s, schema: %sDataSourceSchema}\n}\n\n", g, spec, lowerFirst(g))
 	e.p("func new%sDataSource() datasource.DataSource {\n\treturn &objectsDataSource{kind: %s, schema: %sDataSourceSchema}\n}\n\n", gp, spec, lowerFirst(gp))
+	if !k.DataSourceOnly {
+		e.resourceParts(k, g)
+	}
+	e.dataSourceParts(k, g, gp)
+	return e.source(fileHeader)
+}
 
+// resourceParts writes the resource schema and its config validators.
+func (e *emitter) resourceParts(k *Kind, g string) {
 	// Resource schema.
 	e.p("func %sResourceSchema(ctx context.Context) rschema.Schema {\n\treturn rschema.Schema{\n", lowerFirst(g))
 	e.p("\t\tMarkdownDescription: %q,\n", resourceDescription(k))
@@ -270,11 +282,18 @@ func EmitKind(k *Kind) ([]byte, error) {
 		}
 		e.p("\t}\n}\n\n")
 	}
+}
 
+// dataSourceParts writes the schemas of the two data sources.
+func (e *emitter) dataSourceParts(k *Kind, g, gp string) {
 	// Data source: one object by id or name.
 	dataAttrs := dataSourceAttrs(k.Attrs)
 	e.p("func %sDataSourceSchema(_ context.Context) dschema.Schema {\n\treturn dschema.Schema{\n", lowerFirst(g))
-	e.p("\t\tMarkdownDescription: %q,\n", strings.TrimSpace(fmt.Sprintf("Looks up one Testudo %s by `id` or `name`. %s", k.Label, k.Description)))
+	desc := strings.TrimSpace(fmt.Sprintf("Looks up one Testudo %s by `id` or `name`. %s", k.Label, k.Description))
+	if k.DataSourceOnly {
+		desc += fmt.Sprintf("\n\nThere is no `testudo_%s` resource on purpose: a wrong apply or destroy could do harm the provider should not risk, so these objects are changed in Testudo's console.", k.TFName)
+	}
+	e.p("\t\tMarkdownDescription: %q,\n", desc)
 	e.p("\t\tAttributes: map[string]dschema.Attribute{\n")
 	for _, a := range dataAttrs {
 		e.p("%q: ", a.Name)
@@ -298,8 +317,6 @@ func EmitKind(k *Kind) ([]byte, error) {
 	}
 	e.p("}}},\n")
 	e.p("\t\t},\n\t}\n}\n")
-
-	return e.source(fileHeader)
 }
 
 func resourceDescription(k *Kind) string {
@@ -543,7 +560,9 @@ func EmitRegistry(kinds []*Kind) ([]byte, error) {
 	e.p("// generatedResources are the resources of the kinds in kinds.yaml.\n")
 	e.p("var generatedResources = []func() resource.Resource{\n")
 	for _, k := range kinds {
-		e.p("\tnew%sResource,\n", goName(k.TFName))
+		if !k.DataSourceOnly {
+			e.p("\tnew%sResource,\n", goName(k.TFName))
+		}
 	}
 	e.p("}\n\n// generatedDataSources are their data sources.\n")
 	e.p("var generatedDataSources = []func() datasource.DataSource{\n")
@@ -560,9 +579,11 @@ func EmitRegistry(kinds []*Kind) ([]byte, error) {
 func writeExamples(dir string, k *Kind) error {
 	res := filepath.Join(dir, "resources", "testudo_"+k.TFName)
 	files := map[string]string{
-		filepath.Join(res, "resource.tf"):                                         exampleResource(k),
 		filepath.Join(dir, "data-sources", "testudo_"+k.TFName, "data-source.tf"): fmt.Sprintf("data \"testudo_%s\" \"example\" {\n  name = \"example\"\n}\n", k.TFName),
 		filepath.Join(dir, "data-sources", "testudo_"+k.Plural, "data-source.tf"): fmt.Sprintf("data \"testudo_%s\" \"all\" {\n  q = \"scope:global\"\n}\n", k.Plural),
+	}
+	if !k.DataSourceOnly {
+		files[filepath.Join(res, "resource.tf")] = exampleResource(k)
 	}
 	for path, body := range files {
 		if _, err := os.Stat(path); err == nil {
@@ -574,6 +595,9 @@ func writeExamples(dir string, k *Kind) error {
 		if err := os.WriteFile(path, []byte(body), 0o644); err != nil { //nolint:gosec // examples are world-readable
 			return err
 		}
+	}
+	if k.DataSourceOnly {
+		return nil
 	}
 	imp := fmt.Sprintf("# Import by the object's id.\nterraform import testudo_%s.example 00000000-0000-4000-8000-000000000000\n", k.TFName)
 	if err := os.MkdirAll(res, 0o755); err != nil {

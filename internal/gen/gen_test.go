@@ -466,3 +466,48 @@ func TestCreateKeysByAndReplace(t *testing.T) {
 		}
 	}
 }
+
+// TestDataSourceOnly: a data_source_only kind has data sources and no
+// resource, and refuses the options that only a resource uses.
+func TestDataSourceOnly(t *testing.T) {
+	kinds, err := Load("testdata/openapi.json", &KindsFile{Kinds: []KindConfig{{Kind: "zone", DataSourceOnly: true}}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !kinds[0].DataSourceOnly {
+		t.Fatal("DataSourceOnly not carried into the kind")
+	}
+	src, err := EmitKind(kinds[0])
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, want := range []string{"func newZoneDataSource()", "func newZonesDataSource()", "There is no `testudo_zone` resource"} {
+		if !strings.Contains(string(src), want) {
+			t.Errorf("missing %q", want)
+		}
+	}
+	for _, unwanted := range []string{"newZoneResource", "ResourceSchema", "ConfigValidators", "terraform-plugin-framework/resource\""} {
+		if strings.Contains(string(src), unwanted) {
+			t.Errorf("data-source-only kind has %q", unwanted)
+		}
+	}
+	reg, err := EmitRegistry(kinds)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(string(reg), "newZoneResource") || !strings.Contains(string(reg), "newZoneDataSource") {
+		t.Errorf("registry:\n%s", reg)
+	}
+	ex := t.TempDir()
+	if err := writeExamples(ex, kinds[0]); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := os.Stat(filepath.Join(ex, "resources")); !os.IsNotExist(err) {
+		t.Error("examples for a resource written")
+	}
+
+	_, err = Load("testdata/openapi.json", &KindsFile{Kinds: []KindConfig{{Kind: "zone", DataSourceOnly: true, ReplaceOn: []string{"name"}}}})
+	if err == nil || !strings.Contains(err.Error(), "data_source_only has no resource") {
+		t.Errorf("replace_on with data_source_only: err = %v", err)
+	}
+}
