@@ -140,12 +140,11 @@ kinds:
   - kind: check_exception
   - kind: policy_set
   - kind: policy_set_instance
-  # Group 6e: infrastructure.
+  # Group 6e: infrastructure. snmp_profile waits for noahzmr/testudo#46
+  # (its version field hides the object's revision, so a profile cannot be
+  # updated or deleted); network_device and infra_discovery need a profile.
   - kind: snmp_agent
-  - kind: snmp_profile
   - kind: snmp_user
-  - kind: network_device
-  - kind: infra_discovery
   - kind: scan_schedule
   - kind: log_export
   - kind: firmware_baseline
