@@ -140,3 +140,16 @@ kinds:
   - kind: check_exception
   - kind: policy_set
   - kind: policy_set_instance
+  # Group 6e: infrastructure.
+  - kind: snmp_agent
+  - kind: snmp_profile
+  - kind: snmp_user
+  - kind: network_device
+  - kind: infra_discovery
+  - kind: scan_schedule
+  - kind: log_export
+  - kind: firmware_baseline
+  - kind: device_class
+  - kind: device_merge
+  - kind: wireless_controller
+  - kind: fence_device
