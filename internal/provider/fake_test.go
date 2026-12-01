@@ -39,8 +39,13 @@ func newFakeAPI(t *testing.T) (*fakeAPI, *httptest.Server) {
 	return f, srv
 }
 
+// fakeRev keeps an object's revision. Testudo sends it as the ETag and as
+// the body's version, except for a kind with a version field of its own
+// (snmp_profile's v3 or v2c), which shadows it in the body.
+const fakeRev = "\x00rev"
+
 // alwaysSent are fields the real server sends even when empty.
-var alwaysSent = map[string]bool{"id": true, "name": true, "scope": true, "version": true, "created_at": true, "updated_at": true}
+var alwaysSent = map[string]bool{"id": true, "name": true, "scope": true, fakeRev: true, "created_at": true, "updated_at": true}
 
 // fakeKinds are the model kinds of the path segments, as Testudo names them
 // in used_by.
@@ -239,7 +244,7 @@ func (f *fakeAPI) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		now := time.Now().UTC().Format(time.RFC3339)
-		in["version"], in["created_at"], in["updated_at"], in["created_by"] = 1, now, now, "terraform"
+		in[fakeRev], in["created_at"], in["updated_at"], in["created_by"] = 1, now, now, "terraform"
 		objs[id] = f.store(in)
 		f.commit(w)
 		f.writes["POST"]++
@@ -279,7 +284,7 @@ func (f *fakeAPI) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		if f.scopeProblem(w, seg, in) || f.groupProblem(w, seg, in) {
 			return
 		}
-		in["version"] = toInt(cur["version"]) + 1
+		in[fakeRev] = toInt(cur[fakeRev]) + 1
 		in["created_at"], in["created_by"] = cur["created_at"], cur["created_by"]
 		in["updated_at"] = time.Now().UTC().Format(time.RFC3339)
 		objs[id] = f.store(in)
@@ -393,8 +398,8 @@ func (f *fakeAPI) ifMatch(w http.ResponseWriter, r *http.Request, cur map[string
 		problem(w, 428, "precondition_required", "If-Match with the object version is required")
 		return false
 	}
-	if v, _ := strconv.ParseInt(h, 10, 64); v != toInt(cur["version"]) {
-		b, _ := json.Marshal(map[string]any{"error": "conflict", "message": "the object changed", "current_version": cur["version"],
+	if v, _ := strconv.ParseInt(h, 10, 64); v != toInt(cur[fakeRev]) {
+		b, _ := json.Marshal(map[string]any{"error": "conflict", "message": "the object changed", "current_version": cur[fakeRev],
 			"diff": []any{map[string]any{"field": "description", "yours": nil, "current": cur["description"]}}})
 		w.WriteHeader(409)
 		_, _ = w.Write(b)
@@ -432,7 +437,7 @@ func (f *fakeAPI) commit(w http.ResponseWriter) {
 }
 
 func (f *fakeAPI) answer(w http.ResponseWriter, status int, o map[string]any) {
-	w.Header().Set("ETag", fmt.Sprintf(`"%d"`, toInt(o["version"])))
+	w.Header().Set("ETag", fmt.Sprintf(`"%d"`, toInt(o[fakeRev])))
 	w.WriteHeader(status)
 	_ = json.NewEncoder(w).Encode(masked(o))
 }
@@ -442,6 +447,10 @@ func masked(o map[string]any) map[string]any {
 	out := make(map[string]any, len(o))
 	for k, v := range o {
 		out[k] = v
+	}
+	delete(out, fakeRev)
+	if _, own := o["version"]; !own {
+		out["version"] = o[fakeRev]
 	}
 	for _, f := range fakeSecretFields {
 		if s, ok := out[f].(string); ok && s != "" {
@@ -486,7 +495,7 @@ func (f *fakeAPI) putValue(w http.ResponseWriter, r *http.Request, id string) {
 	}
 	f.secrets[id] = in.Value
 	cur["value_set"], cur["set_at"] = true, time.Now().UTC().Format(time.RFC3339Nano)
-	cur["version"] = toInt(cur["version"]) + 1
+	cur[fakeRev] = toInt(cur[fakeRev]) + 1
 	f.commit(w)
 	f.writes["PUT value"]++
 	f.answer(w, 200, cur)
@@ -500,7 +509,7 @@ func (f *fakeAPI) addNode(id string) {
 	if f.objects["cluster-nodes"] == nil {
 		f.objects["cluster-nodes"] = map[string]map[string]any{}
 	}
-	f.objects["cluster-nodes"][id] = map[string]any{"id": id, "name": "node-" + id[:8], "version": 1, "scope": "global"}
+	f.objects["cluster-nodes"][id] = map[string]any{"id": id, "name": "node-" + id[:8], fakeRev: 1, "scope": "global"}
 }
 
 // edit changes an object behind Terraform's back.
@@ -510,7 +519,7 @@ func (f *fakeAPI) edit(seg, name string, change func(map[string]any)) {
 	for _, o := range f.objects[seg] {
 		if o["name"] == name {
 			change(o)
-			o["version"] = toInt(o["version"]) + 1
+			o[fakeRev] = toInt(o[fakeRev]) + 1
 			return
 		}
 	}
