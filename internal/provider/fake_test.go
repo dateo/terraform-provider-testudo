@@ -320,7 +320,12 @@ func (f *fakeAPI) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 func (f *fakeAPI) scopeProblem(w http.ResponseWriter, kind string, in map[string]any) bool {
 	scope, _ := in["scope"].(string)
 	seg := map[string]string{"node": "cluster-nodes", "site": "sites"}
+	field := "scope"
 	level, id, ok := strings.Cut(scope, ":")
+	if node, isRef := in["node"].(string); isRef && kind == "fence-devices" {
+		// A reference to a node is its bare id, not the scope form.
+		field, level, id, ok = "node", "node", node, true
+	}
 	if !ok || seg[level] == "" {
 		return false
 	}
@@ -330,7 +335,7 @@ func (f *fakeAPI) scopeProblem(w http.ResponseWriter, kind string, in map[string
 	ref := map[string]string{"node": "cluster_node", "site": "site"}[level]
 	msg := fmt.Sprintf("references %s %s, which does not exist", ref, id)
 	b, _ := json.Marshal(map[string]any{"error": "inconsistent", "message": "model is inconsistent: " + msg,
-		"problems": []any{map[string]any{"kind": kind, "id": in["id"], "name": in["name"], "field": "scope", "message": msg}}})
+		"problems": []any{map[string]any{"kind": kind, "id": in["id"], "name": in["name"], "field": field, "message": msg}}})
 	w.WriteHeader(422)
 	_, _ = w.Write(b)
 	return true

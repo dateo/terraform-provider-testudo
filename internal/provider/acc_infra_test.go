@@ -5,6 +5,7 @@ package provider
 
 import (
 	"fmt"
+	"strings"
 	"testing"
 
 	"github.com/hashicorp/terraform-plugin-testing/helper/resource"
@@ -179,6 +180,8 @@ resource "testudo_device_merge" "pair" {
 func TestAccOperations(t *testing.T) {
 	accNeeds(t, "credential", "scan_schedule", "log_export", "wireless_controller", "fence_device")
 	node := accForeignNode(t)
+	// A scope names the node as node:<id>; a reference to it is the id.
+	nodeID := strings.TrimPrefix(node, "node:")
 	scan, logs, wlc, fence, cred := accName("scan"), accName("syslog"), accName("unifi"), accName("fence"), accName("ops")
 	cfg := func(every, action string) string {
 		return accConfig(accPasswordCredential("ops", cred, "tfacc-ops-password"), fmt.Sprintf(`
@@ -212,21 +215,21 @@ resource "testudo_wireless_controller" "unifi" {
 
 resource "testudo_fence_device" "bmc" {
   name       = %[4]q
-  node       = %[5]q
+  node       = %[8]q
   type       = "redfish"
   address    = "https://192.0.2.40"
   username   = "admin"
   credential = testudo_credential.ops.id
   action     = %[7]q
 }
-`, scan, logs, wlc, fence, node, every, action))
+`, scan, logs, wlc, fence, node, every, action, nodeID))
 	}
 	resource.Test(t, accLifecycle(t,
 		cfg("24h", "off"),
 		cfg("12h", "reboot"),
 		[]string{"testudo_scan_schedule.lan", "testudo_fence_device.bmc"},
 		resource.ComposeAggregateTestCheckFunc(
-			resource.TestCheckResourceAttr("testudo_fence_device.bmc", "node", node),
+			resource.TestCheckResourceAttr("testudo_fence_device.bmc", "node", nodeID),
 			resource.TestCheckResourceAttrPair("testudo_wireless_controller.unifi", "password_credential", "testudo_credential.ops", "id"),
 			resource.TestCheckResourceAttr("testudo_log_export.siem", "categories.#", "2"),
 			accCheckNoSecretsInState("tfacc-ops-password"),
