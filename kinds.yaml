@@ -152,3 +152,25 @@ kinds:
   - kind: device_merge
   - kind: wireless_controller
   - kind: fence_device
+  # Group 6f: cluster and settings. Membership and failover are data
+  # sources only: a wrong apply or destroy would change who belongs to the
+  # cluster or who takes over. data_defaults is kept by the engine.
+  - kind: site
+    data_source_only: true
+  - kind: cluster_node
+    data_source_only: true
+  - kind: ha_pair
+    data_source_only: true
+  - kind: fabric
+    data_source_only: true
+  - kind: data_defaults
+    data_source_only: true
+    plural: data_defaults_list # the kind's name is plural already
+  - kind: rollout_policy
+  - kind: node_settings
+    plural: node_settings_list
+  - kind: access_settings
+    plural: access_settings_list
+  - kind: nac_settings
+    plural: nac_settings_list
+  - kind: ai_endpoint
