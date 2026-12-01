@@ -23,8 +23,8 @@ variable "bmc_password" {
   sensitive = true
 }
 
-variable "fw2_node_id" {
-  type = string
+data "testudo_cluster_node" "fw2" {
+  name = "fw2"
 }
 
 resource "testudo_credential" "bmc" {
@@ -36,7 +36,7 @@ resource "testudo_credential" "bmc" {
 
 resource "testudo_fence_device" "fw2" {
   name       = "fw2-bmc"
-  node       = var.fw2_node_id
+  node       = data.testudo_cluster_node.fw2.id
   type       = "redfish"
   address    = "https://10.20.0.42"
   username   = "fence"

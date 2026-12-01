@@ -1,12 +1,12 @@
 # Scan a network for its services every night. A schedule runs on one
-# node: its id.
-variable "scanner_node_id" {
-  type = string
+# node.
+data "testudo_cluster_node" "fw1" {
+  name = "fw1"
 }
 
 resource "testudo_scan_schedule" "lan" {
   name    = "lan-services"
-  scope   = var.scanner_node_id
+  scope   = "node:${data.testudo_cluster_node.fw1.id}"
   target  = "zone:lan"
   profile = "services"
   every   = "24h"
