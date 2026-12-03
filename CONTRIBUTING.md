@@ -52,11 +52,11 @@ Security problems are not reported in public issues: see
 - **No new dependencies** without discussing them in an issue first.
 - **No binaries or secrets** in the repository: release artifacts come from
   goreleaser, tokens from the environment.
-- **License**: the provider is licensed under the Mozilla Public License
-  2.0 ([LICENSE](LICENSE)). By contributing you agree that your
+- **License**: the provider is licensed under the Apache License 2.0
+  ([LICENSE](LICENSE)). By contributing you agree that your
   contribution is licensed under it. New Go files start with the header
 
   ```go
   // Copyright (c) dateo
-  // SPDX-License-Identifier: MPL-2.0
+  // SPDX-License-Identifier: Apache-2.0
   ```

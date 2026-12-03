@@ -85,18 +85,18 @@ With `dev_overrides`, skip `terraform init` and run `terraform plan` directly.
 
 Releases are signed with the dateo release key (RSA-4096, fingerprint `8BF7BE3AB8235413EFD39E3D0DDB67C1D404D116`) and built by goreleaser from `.goreleaser.yml`, in the layout the Terraform and OpenTofu registries expect.
 
-While GitHub Actions does not run for this repository, release from a machine that holds the key:
+GitHub Actions runs the `test` workflow, but the repository does not have the release secrets `GPG_PRIVATE_KEY` and `PASSPHRASE`, so `.github/workflows/release.yml` fails at the GPG import step on every `v*` tag. Release from a machine that holds the key:
 
 ```sh
 scripts/release-local.sh --snapshot     # dry run: builds every archive, signs and publishes nothing
 git checkout main && git pull
-git tag -a v0.1.0 -m "v0.1.0" && git push origin v0.1.0
-scripts/release-local.sh v0.1.0         # asks for the key's passphrase once, then builds, signs and publishes
+git tag -a vX.Y.Z -m "vX.Y.Z" && git push origin vX.Y.Z
+scripts/release-local.sh vX.Y.Z         # asks for the key's passphrase once, then builds, signs and publishes
 ```
 
 It needs `gpg` with the key, and `GITHUB_TOKEN` (or a logged-in `gh`). goreleaser is downloaded into `.tools/`, pinned and checksum-checked.
 
-Once Actions runs, pushing a `v*` tag runs `.github/workflows/release.yml` instead. It needs the repository secrets `GPG_PRIVATE_KEY` and `PASSPHRASE`.
+Once those secrets are set, pushing a `v*` tag publishes the release through `.github/workflows/release.yml` instead.
 
 ## Contributing and security
 

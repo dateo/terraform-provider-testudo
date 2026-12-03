@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Copyright (c) dateo
-# SPDX-License-Identifier: MPL-2.0
+# SPDX-License-Identifier: Apache-2.0
 #
 # Applies the GitHub settings that OpenSSF Baseline Level 1 asks of the
 # repository and the profile in .github/about.json (description, homepage,
