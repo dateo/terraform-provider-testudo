@@ -1,0 +1,56 @@
+name: Bug report
+description: A resource or data source does the wrong thing, a plan or apply fails, or the provider crashes.
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thank you for the report. Security problems do not belong here: report them privately, see SECURITY.md.
+        Remove tokens, addresses and names you do not want public from anything you paste.
+  - type: input
+    id: version
+    attributes:
+      label: Provider version
+      description: The `dateo/testudo` version from `terraform version` or `.terraform.lock.hcl`.
+      placeholder: v0.2.0
+    validations:
+      required: true
+  - type: input
+    id: system
+    attributes:
+      label: Terraform or OpenTofu, and Testudo
+      description: The output of `terraform version` (or `tofu version`) and the Testudo version.
+      placeholder: Terraform v1.11.4 on linux_amd64, Testudo v1.2.3
+    validations:
+      required: true
+  - type: input
+    id: resource
+    attributes:
+      label: Resource or data source
+      placeholder: testudo_filter_rule
+    validations:
+      required: true
+  - type: textarea
+    id: config
+    attributes:
+      label: Configuration
+      description: A minimal configuration that shows the problem.
+      render: hcl
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened, and what you expected
+      description: The error, or the plan or apply output and what it should have been.
+    validations:
+      required: true
+  - type: textarea
+    id: output
+    attributes:
+      label: Output
+      description: The error or log lines; for API problems the log with `TF_LOG=DEBUG`.
+      render: text
+  - type: textarea
+    id: more
+    attributes:
+      label: Anything else
+      description: Since when it happens, whether an earlier version worked.
