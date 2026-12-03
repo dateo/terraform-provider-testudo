@@ -1,5 +1,5 @@
 // Copyright (c) dateo
-// SPDX-License-Identifier: MPL-2.0
+// SPDX-License-Identifier: Apache-2.0
 
 // Package gen generates the provider's resources and data sources from
 // Testudo's OpenAPI document (api/openapi.json) for the kinds listed in

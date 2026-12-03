@@ -104,4 +104,4 @@ See [CONTRIBUTING.md](CONTRIBUTING.md) for bug reports and pull requests. Report
 
 ## License
 
-[MPL-2.0](LICENSE)
+[Apache-2.0](LICENSE). See [NOTICE](NOTICE) for copyright and attributions.
