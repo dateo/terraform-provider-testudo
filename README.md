@@ -1,6 +1,6 @@
 # Terraform provider for Testudo
 
-Manage the configuration model of a [Testudo](https://github.com/dateo/testudo) firewall (zones, aliases, filter rules, and later every model kind) with Terraform or OpenTofu.
+Terraform and OpenTofu provider for the configuration model of a [Testudo](https://github.com/dateo/testudo) firewall. It manages zones, aliases, filter rules and nearly every other kind of Testudo's model.
 
 ```hcl
 terraform {
@@ -17,7 +17,12 @@ provider "testudo" {
 }
 ```
 
-> Status: in development towards v0.1.0 ([#1](https://github.com/dateo/terraform-provider-testudo/issues/1)). Resources for zones, aliases, filter rules, hosts and host groups, services and service groups, geo regions, NAT rules, the firewall policy, interfaces, VLANs, bonds, bridges, VRFs, gateways, routes, policy routes, WireGuard tunnels and peers, IPsec tunnels, credentials, DHCP, DNS, NTP and router advertisements, roles, groups, users and access policies, each with a data source by id or name and a list data source ([docs](docs/)). Every change is applied and confirmed one at a time; see the [commit-confirm guide](docs/guides/commit-confirm.md).
+> Status: v0.2.0 is the latest release ([CHANGELOG](CHANGELOG.md)); the provider is not yet published in the Terraform or OpenTofu registry. It covers every kind of Testudo's model but the few the changelog lists: a resource per kind (cluster membership and failover kinds only as data sources), each with a data source by id or name and a list data source ([docs](docs/)). Every change is applied and confirmed one at a time; see the [commit-confirm guide](docs/guides/commit-confirm.md).
+
+## Codebases
+
+- This repository: the provider, its generator (`internal/gen`, driven by `kinds.yaml`), the documentation in `docs/` and the examples.
+- [dateo/testudo](https://github.com/dateo/testudo): the firewall whose API the provider drives. `api/openapi.json` is a copy of its schema (see [The API schema](#the-api-schema)).
 
 ## Requirements
 
@@ -92,6 +97,10 @@ scripts/release-local.sh v0.1.0         # asks for the key's passphrase once, th
 It needs `gpg` with the key, and `GITHUB_TOKEN` (or a logged-in `gh`). goreleaser is downloaded into `.tools/`, pinned and checksum-checked.
 
 Once Actions runs, pushing a `v*` tag runs `.github/workflows/release.yml` instead. It needs the repository secrets `GPG_PRIVATE_KEY` and `PASSPHRASE`.
+
+## Contributing and security
+
+See [CONTRIBUTING.md](CONTRIBUTING.md) for bug reports and pull requests. Report security problems privately, as described in [SECURITY.md](SECURITY.md).
 
 ## License
 
