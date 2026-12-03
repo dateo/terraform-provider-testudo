@@ -1,0 +1,12 @@
+{
+  "description": "Terraform and OpenTofu provider for the configuration model of a Testudo firewall.",
+  "homepage": "",
+  "topics": [
+    "terraform",
+    "terraform-provider",
+    "opentofu",
+    "go",
+    "firewall",
+    "testudo"
+  ]
+}
