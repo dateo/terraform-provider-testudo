@@ -1,0 +1,94 @@
+header:
+  schema-version: 2.2.0
+  last-updated: '2026-12-03'
+  last-reviewed: '2026-12-03'
+  url: https://raw.githubusercontent.com/dateo/terraform-provider-testudo/main/security-insights.yml
+  comment: >
+    Security Insights for the Terraform provider for Testudo, read by OpenSSF
+    Baseline tooling. The repository is private until the provider is
+    published in the Terraform and OpenTofu registries.
+
+project:
+  name: terraform-provider-testudo
+  administrators:
+    - name: Noah Zeumer
+      social: https://github.com/noahzmr
+      primary: true
+  repositories:
+    - name: terraform-provider-testudo
+      url: https://github.com/dateo/terraform-provider-testudo
+      comment: >
+        The provider - source, generator, documentation, examples and the
+        issue tracker. It drives the API of Testudo (github.com/dateo/testudo),
+        a separate project whose OpenAPI document is copied to api/openapi.json.
+  vulnerability-reporting:
+    reports-accepted: true
+    bug-bounty-available: false
+    policy: https://github.com/dateo/terraform-provider-testudo/blob/main/SECURITY.md
+    contact:
+      name: Noah Zeumer
+      social: https://github.com/noahzmr
+      primary: true
+    comment: >
+      Report privately through a GitHub security advisory:
+      https://github.com/dateo/terraform-provider-testudo/security/advisories/new
+  documentation:
+    quickstart-guide: https://github.com/dateo/terraform-provider-testudo/blob/main/README.md
+    detailed-guide: https://github.com/dateo/terraform-provider-testudo/blob/main/docs/index.md
+
+repository:
+  url: https://github.com/dateo/terraform-provider-testudo
+  status: active
+  accepts-change-request: true
+  accepts-automated-change-request: true
+  core-team:
+    - name: Noah Zeumer
+      social: https://github.com/noahzmr
+      primary: true
+  documentation:
+    contributing-guide: https://github.com/dateo/terraform-provider-testudo/blob/main/CONTRIBUTING.md
+    security-policy: https://github.com/dateo/terraform-provider-testudo/blob/main/SECURITY.md
+  license:
+    url: https://github.com/dateo/terraform-provider-testudo/blob/main/LICENSE
+    expression: MPL-2.0
+  release:
+    automated-pipeline: false
+    distribution-points:
+      - uri: https://github.com/dateo/terraform-provider-testudo/releases
+        comment: >
+          goreleaser archives for each platform in the Terraform Registry
+          layout, with SHA256SUMS signed by the dateo release key
+          (8BF7BE3AB8235413EFD39E3D0DDB67C1D404D116). Built from a tag by
+          .github/workflows/release.yml or scripts/release-local.sh, both
+          from .goreleaser.yml.
+  security:
+    assessments:
+      self:
+        date: '2026-12-03'
+        comment: >
+          No OpenSSF Baseline self-assessment is published in this repository
+          yet; the controls were reviewed in the dateo repository audit of
+          2026-12-03.
+    tools:
+      - name: golangci-lint
+        type: SAST
+        rulesets:
+          - default
+        integration:
+          adhoc: true
+          ci: true
+          release: false
+        results: {}
+        comment: >
+          staticcheck, govet, errcheck and the other linters in .golangci.yml,
+          on every pull request and push to main (make lint).
+      - name: Dependabot
+        type: SCA
+        rulesets:
+          - default
+        integration:
+          adhoc: false
+          ci: true
+          release: false
+        results: {}
+        comment: Weekly update pull requests for Go modules and GitHub Actions (.github/dependabot.yml).
