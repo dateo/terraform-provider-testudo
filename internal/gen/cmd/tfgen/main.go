@@ -1,5 +1,5 @@
 // Copyright (c) dateo
-// SPDX-License-Identifier: MPL-2.0
+// SPDX-License-Identifier: Apache-2.0
 
 // Command tfgen generates the provider's resources and data sources from
 // api/openapi.json for the kinds in kinds.yaml. It runs from go generate

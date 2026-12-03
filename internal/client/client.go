@@ -1,5 +1,5 @@
 // Copyright (c) dateo
-// SPDX-License-Identifier: MPL-2.0
+// SPDX-License-Identifier: Apache-2.0
 
 // Package client is a small client for Testudo's configuration API
 // (https://<host>:8443/api/v1). Objects travel as untyped maps: their typed

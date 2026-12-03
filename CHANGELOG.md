@@ -4,6 +4,10 @@ All notable changes to this provider are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow
 [Semantic Versioning](https://semver.org/).
 
+## Unreleased
+
+- Relicensed under Apache-2.0; releases up to v0.2.0 stay under MPL-2.0.
+
 ## 0.2.0 (2026-12-01)
 
 It manages every kind of Testudo's model but those listed below, built from Testudo's API schema at `5c1b122`. No private key, pre-shared key or password reaches Terraform state: secrets are write-only arguments or live in credentials.

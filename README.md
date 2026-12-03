@@ -95,4 +95,4 @@ Once Actions runs, pushing a `v*` tag runs `.github/workflows/release.yml` inste
 
 ## License
 
-[MPL-2.0](LICENSE)
+[Apache-2.0](LICENSE). See [NOTICE](NOTICE) for copyright and attributions.

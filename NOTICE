@@ -1,0 +1,10 @@
+Terraform Provider for Testudo
+Copyright 2026 Noah Zeumer (dateo)
+
+This product is licensed under the Apache License, Version 2.0 (see LICENSE).
+
+This product includes api/openapi.json, the API schema of Testudo, copied from
+https://github.com/dateo/testudo (internal/model/schema/openapi.json; the exact
+commit is recorded in api/SOURCE). Testudo is Copyright 2026 Noah Zeumer and is
+licensed under the Apache License, Version 2.0. The trimmed test fixture
+internal/gen/testdata/openapi.json is derived from the same schema.
