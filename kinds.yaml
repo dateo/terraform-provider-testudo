@@ -66,6 +66,10 @@ kinds:
   - kind: role
   - kind: access_resource
   - kind: access_policy
+  # A remote gateway opens the SSH and RDP sessions of access grants:
+  # managed (guacd on the node) or external (a Guacamole of your own; its
+  # API password is a credential).
+  - kind: remote_gateway
   # Group 6a of #9: routing and WAN.
   - kind: bgp_neighbor
   - kind: ospf_area
