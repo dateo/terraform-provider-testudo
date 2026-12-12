@@ -171,6 +171,10 @@ kinds:
   - kind: rollout_policy
   - kind: node_settings
     plural: node_settings_list
+  # Appliance updates (dateo/testudo ADR 0047): where a node finds signed
+  # releases and when it installs them.
+  - kind: update_policy
+    plural: update_policies
   - kind: access_settings
     plural: access_settings_list
   - kind: nac_settings

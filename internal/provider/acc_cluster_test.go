@@ -169,3 +169,39 @@ resource "testudo_ai_endpoint" "local" {
 		),
 	))
 }
+
+// TestAccUpdatePolicy: where nodes find signed releases and when they take
+// them (dateo/testudo ADR 0047); a global policy with a weekend window.
+func TestAccUpdatePolicy(t *testing.T) {
+	accNeeds(t, "update_policy")
+	name := accName("updates")
+	cfg := func(channel, to string) string {
+		return accConfig(fmt.Sprintf(`
+resource "testudo_update_policy" "p" {
+  name           = %[1]q
+  channel        = %[2]q
+  source         = "https://releases.example.org/testudo"
+  check_interval = "12h"
+  window_days    = ["sat", "sun"]
+  window_from    = "02:00"
+  window_to      = %[3]q
+  window_tz      = "Europe/Berlin"
+  reboot         = "in_window"
+}
+`, name, channel, to))
+	}
+	resource.Test(t, accLifecycle(t,
+		cfg("stable", "05:00"),
+		cfg("1.4.2", "04:00"),
+		[]string{"testudo_update_policy.p"},
+		resource.ComposeAggregateTestCheckFunc(
+			resource.TestCheckResourceAttr("testudo_update_policy.p", "channel", "stable"),
+			resource.TestCheckResourceAttr("testudo_update_policy.p", "window_days.#", "2"),
+			resource.TestCheckResourceAttr("testudo_update_policy.p", "window_tz", "Europe/Berlin"),
+		),
+		resource.ComposeAggregateTestCheckFunc(
+			resource.TestCheckResourceAttr("testudo_update_policy.p", "channel", "1.4.2"),
+			resource.TestCheckResourceAttr("testudo_update_policy.p", "window_to", "04:00"),
+		),
+	))
+}
