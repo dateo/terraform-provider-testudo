@@ -19,13 +19,16 @@ import (
 // (192.0.2.0/24), and what can be disabled is.
 
 // TestAccWiFi: a radio and a WPA2/WPA3 network on each of two nodes of one
-// site, and a roaming group across both networks.
+// site, and a roaming group across both networks. The update leaves what
+// the group needs the same (SSID, security, credential, isolation): each
+// network is written alone, and Testudo refuses a group whose networks
+// differ in between.
 func TestAccWiFi(t *testing.T) {
 	accNeeds(t, "credential", "wifi_radio", "wifi_network", "wifi_roaming_group")
 	nodeA, site := accForeignNodeAndSite(t)
 	nodeB := accSecondNode(t, site)
 	cred, radio, network, group := accName("wifipsk"), accName("radio"), accName("wifi"), accName("roam")
-	cfg := func(channel int, ssid, extra string) string {
+	cfg := func(channel int, maxClients, extra string) string {
 		return accConfig(fmt.Sprintf(`
 resource "testudo_credential" "psk" {
   name             = %[1]q
@@ -56,30 +59,30 @@ resource "testudo_wifi_network" "a" {
   name       = "%[3]s-a"
   scope      = %[5]q
   radio      = testudo_wifi_radio.a.id
-  ssid       = %[8]q
+  ssid       = "tfacc-office"
   security   = "wpa2-wpa3"
   credential = testudo_credential.psk.id
-}
+%[8]s}
 
 resource "testudo_wifi_network" "b" {
   name       = "%[3]s-b"
   scope      = %[6]q
   radio      = testudo_wifi_radio.b.id
-  ssid       = %[8]q
+  ssid       = "tfacc-office"
   security   = "wpa2-wpa3"
   credential = testudo_credential.psk.id
-}
+%[8]s}
 
 resource "testudo_wifi_roaming_group" "g" {
   name            = %[4]q
   scope           = %[9]q
   networks = [testudo_wifi_network.a.id, testudo_wifi_network.b.id]
 %[10]s}
-`, cred, radio, network, group, nodeA, nodeB, channel, ssid, site, extra))
+`, cred, radio, network, group, nodeA, nodeB, channel, maxClients, site, extra))
 	}
 	resource.Test(t, accLifecycle(t,
-		cfg(36, "tfacc-office", ""),
-		cfg(40, "tfacc-office-2", "  no_fast_roaming = true\n"),
+		cfg(36, "", ""),
+		cfg(40, "  max_clients = 20\n", "  no_fast_roaming = true\n"),
 		[]string{"testudo_wifi_radio.a", "testudo_wifi_network.a", "testudo_wifi_roaming_group.g"},
 		resource.ComposeAggregateTestCheckFunc(
 			resource.TestCheckResourceAttrPair("testudo_wifi_network.a", "radio", "testudo_wifi_radio.a", "id"),
@@ -90,7 +93,7 @@ resource "testudo_wifi_roaming_group" "g" {
 		),
 		resource.ComposeAggregateTestCheckFunc(
 			resource.TestCheckResourceAttr("testudo_wifi_radio.a", "channel", "40"),
-			resource.TestCheckResourceAttr("testudo_wifi_network.b", "ssid", "tfacc-office-2"),
+			resource.TestCheckResourceAttr("testudo_wifi_network.b", "max_clients", "20"),
 			resource.TestCheckResourceAttr("testudo_wifi_roaming_group.g", "no_fast_roaming", "true"),
 		),
 	))
