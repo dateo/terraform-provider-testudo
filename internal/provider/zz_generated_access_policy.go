@@ -8,6 +8,7 @@ import (
 
 	"github.com/hashicorp/terraform-plugin-framework-jsontypes/jsontypes"
 	"github.com/hashicorp/terraform-plugin-framework-timeouts/resource/timeouts"
+	"github.com/hashicorp/terraform-plugin-framework-validators/int64validator"
 	"github.com/hashicorp/terraform-plugin-framework-validators/listvalidator"
 	"github.com/hashicorp/terraform-plugin-framework-validators/mapvalidator"
 	"github.com/hashicorp/terraform-plugin-framework-validators/setvalidator"
@@ -46,6 +47,7 @@ var accessPolicyKind = &kindSpec{
 		}},
 		{Name: "resource", JSON: "resource", Type: tString},
 		{Name: "scope", JSON: "scope", Type: tString, Computed: true},
+		{Name: "sessions", JSON: "sessions", Type: tInt64},
 		{Name: "steps", JSON: "steps", Type: tListObject, Attrs: []*attrSpec{
 			{Name: "calendar", JSON: "calendar", Type: tString},
 			{Name: "compliant", JSON: "compliant", Type: tBool},
@@ -116,6 +118,7 @@ func accessPolicyResourceSchema(ctx context.Context) rschema.Schema {
 			}}},
 			"resource": rschema.StringAttribute{Required: true, MarkdownDescription: "The resource this policy lets people ask for. The id of a `testudo_access_resource`."},
 			"scope":    rschema.StringAttribute{Optional: true, Computed: true, MarkdownDescription: "Global or one site or one node. Defaults to `global`. Allowed here: `global`, `site`, `node`.", Validators: []validator.String{stringvalidator.RegexMatches(regexp.MustCompile(`^(global|site:[0-9a-f-]{36}|node:[0-9a-f-]{36})$`), "must be one of the scopes this kind allows: global, site, node"), stringvalidator.LengthAtLeast(1), stringvalidator.RegexMatches(regexp.MustCompile(`^(global|(site|node):[0-9a-f-]{36})$`), "must match ^(global|(site|node):[0-9a-f-]{36})$")}, Default: stringdefault.StaticString("global")},
+			"sessions": rschema.Int64Attribute{Optional: true, MarkdownDescription: "How many console sessions one grant may have open at once through the managed remote gateway; empty is one.", Validators: []validator.Int64{int64validator.AtLeast(1), int64validator.AtMost(16)}},
 			"steps": rschema.ListNestedAttribute{Required: true, MarkdownDescription: "The workflow: checks that must all pass, in order, from who may ask to the longest grant. A step with a guard (when) applies only when the guard holds and is skipped otherwise.", NestedObject: rschema.NestedAttributeObject{Attributes: map[string]rschema.Attribute{
 				"calendar":       rschema.StringAttribute{Optional: true, MarkdownDescription: "time: a holiday calendar whose closed days keep the window shut and whose extra openings open it. The id of a `testudo_holiday_calendar`."},
 				"compliant":      rschema.BoolAttribute{Optional: true, MarkdownDescription: "device: the MDM says the device meets its compliance policies (ADR 0044); needs require_mdm."},
@@ -180,6 +183,7 @@ func accessPolicyDataSourceSchema(_ context.Context) dschema.Schema {
 			}}},
 			"resource": dschema.StringAttribute{Computed: true, MarkdownDescription: "The resource this policy lets people ask for. The id of a `testudo_access_resource`."},
 			"scope":    dschema.StringAttribute{Computed: true, MarkdownDescription: "Global or one site or one node. Defaults to `global`. Allowed here: `global`, `site`, `node`."},
+			"sessions": dschema.Int64Attribute{Computed: true, MarkdownDescription: "How many console sessions one grant may have open at once through the managed remote gateway; empty is one."},
 			"steps": dschema.ListNestedAttribute{Computed: true, MarkdownDescription: "The workflow: checks that must all pass, in order, from who may ask to the longest grant. A step with a guard (when) applies only when the guard holds and is skipped otherwise.", NestedObject: dschema.NestedAttributeObject{Attributes: map[string]dschema.Attribute{
 				"calendar":       dschema.StringAttribute{Computed: true, MarkdownDescription: "time: a holiday calendar whose closed days keep the window shut and whose extra openings open it. The id of a `testudo_holiday_calendar`."},
 				"compliant":      dschema.BoolAttribute{Computed: true, MarkdownDescription: "device: the MDM says the device meets its compliance policies (ADR 0044); needs require_mdm."},
@@ -241,6 +245,7 @@ func accessPoliciesDataSourceSchema(_ context.Context) dschema.Schema {
 				}}},
 				"resource": dschema.StringAttribute{Computed: true, MarkdownDescription: "The resource this policy lets people ask for. The id of a `testudo_access_resource`."},
 				"scope":    dschema.StringAttribute{Computed: true, MarkdownDescription: "Global or one site or one node. Defaults to `global`. Allowed here: `global`, `site`, `node`."},
+				"sessions": dschema.Int64Attribute{Computed: true, MarkdownDescription: "How many console sessions one grant may have open at once through the managed remote gateway; empty is one."},
 				"steps": dschema.ListNestedAttribute{Computed: true, MarkdownDescription: "The workflow: checks that must all pass, in order, from who may ask to the longest grant. A step with a guard (when) applies only when the guard holds and is skipped otherwise.", NestedObject: dschema.NestedAttributeObject{Attributes: map[string]dschema.Attribute{
 					"calendar":       dschema.StringAttribute{Computed: true, MarkdownDescription: "time: a holiday calendar whose closed days keep the window shut and whose extra openings open it. The id of a `testudo_holiday_calendar`."},
 					"compliant":      dschema.BoolAttribute{Computed: true, MarkdownDescription: "device: the MDM says the device meets its compliance policies (ADR 0044); needs require_mdm."},

@@ -44,6 +44,7 @@ Read-Only:
 - `overrides` (Attributes List) Values that replace the object's own fields at one site or node; empty means the same everywhere. (see [below for nested schema](#nestedatt--items--overrides))
 - `resource` (String) The resource this policy lets people ask for. The id of a `testudo_access_resource`.
 - `scope` (String) Global or one site or one node. Defaults to `global`. Allowed here: `global`, `site`, `node`.
+- `sessions` (Number) How many console sessions one grant may have open at once through the managed remote gateway; empty is one.
 - `steps` (Attributes List) The workflow: checks that must all pass, in order, from who may ask to the longest grant. A step with a guard (when) applies only when the guard holds and is skipped otherwise. (see [below for nested schema](#nestedatt--items--steps))
 - `updated_at` (String) When the object last changed; set by the server.
 - `updated_by` (String) The person or process that last changed the object; set by the server.

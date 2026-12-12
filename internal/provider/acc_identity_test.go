@@ -123,3 +123,67 @@ resource "testudo_access_policy" "p" {
 		),
 	))
 }
+
+// TestAccRemoteGateway: an external remote gateway (a Guacamole with its
+// API password as a credential), a managed one, and an SSH resource whose
+// sessions go through the external one with a connection template. The
+// managed gateway leaves enabled unset, so it stays disabled (false is
+// the zero value, and an imported zero value reads as null): enabled, the
+// node would have to run guacd, which the test image does not carry.
+func TestAccRemoteGateway(t *testing.T) {
+	accNeeds(t, "remote_gateway", "access_resource", "credential")
+	ext, mgd, res := accName("guac"), accName("guacd"), accName("jump")
+	cfg := func(retention int, template, url string) string {
+		return accConfig(fmt.Sprintf(`
+resource "testudo_credential" "api" {
+  name             = "%[1]s-api"
+  type             = "password"
+  value_wo         = "tfacc-guacamole-api"
+  value_wo_version = 1
+}
+
+resource "testudo_remote_gateway" "ext" {
+  name           = %[1]q
+  mode           = "external"
+  url            = %[6]q
+  api_user       = "testudo"
+  api_credential = testudo_credential.api.id
+}
+
+resource "testudo_remote_gateway" "mgd" {
+  name           = %[2]q
+  mode           = "managed"
+  recording      = true
+  retention_days = %[4]d
+}
+
+resource "testudo_access_resource" "jump" {
+  name     = %[3]q
+  type     = "ssh"
+  protocol = "tcp"
+  ports    = "22"
+  target   = "198.51.100.91"
+  reach    = "direct"
+  login    = "ops"
+  gateway  = testudo_remote_gateway.ext.id
+  template = %[5]q
+}
+`, ext, mgd, res, retention, template, url))
+	}
+	resource.Test(t, accLifecycle(t,
+		cfg(30, "12", "https://guac.example.org/guacamole"),
+		cfg(7, "13", "https://guac2.example.org/guacamole"),
+		[]string{"testudo_remote_gateway.ext", "testudo_remote_gateway.mgd", "testudo_access_resource.jump"},
+		resource.ComposeAggregateTestCheckFunc(
+			resource.TestCheckResourceAttr("testudo_remote_gateway.ext", "mode", "external"),
+			resource.TestCheckResourceAttrPair("testudo_remote_gateway.ext", "api_credential", "testudo_credential.api", "id"),
+			resource.TestCheckResourceAttr("testudo_remote_gateway.mgd", "retention_days", "30"),
+			resource.TestCheckResourceAttrPair("testudo_access_resource.jump", "gateway", "testudo_remote_gateway.ext", "id"),
+		),
+		resource.ComposeAggregateTestCheckFunc(
+			resource.TestCheckResourceAttr("testudo_remote_gateway.mgd", "retention_days", "7"),
+			resource.TestCheckResourceAttr("testudo_access_resource.jump", "template", "13"),
+			resource.TestCheckResourceAttr("testudo_remote_gateway.ext", "url", "https://guac2.example.org/guacamole"),
+		),
+	))
+}

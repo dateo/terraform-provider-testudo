@@ -32,12 +32,12 @@ data "testudo_access_resource" "example" {
 - `backend_ca` (String) For https with verify: the authority whose certificate the backend presents; empty takes the system's authorities. The id of a `testudo_certificate_authority`.
 - `backend_server_name` (String) For https over HTTPS: the name sent to the backend (SNI) and checked on its certificate; empty is the target as written.
 - `backend_tls` (String) For https: how the proxy speaks to the backend: empty is plain HTTP, verify is HTTPS with its certificate checked against the backend authority (or the system's) and the backend name, skip_verify is HTTPS without the check (self-signed appliances). One of `verify`, `skip_verify`.
-- `broker_ref` (String) The broker holds the credentials; none are stored here.
 - `certificate` (String) For https: the certificate the proxy presents; it covers every name of the resource. The id of a `testudo_certificate`.
 - `created_at` (String) When the object was created; set by the server.
 - `created_by` (String) The person or process that created the object; set by the server.
 - `description` (String) Free text for people: what the object is for. Empty says nothing.
 - `follow_lookups` (Boolean) For names whose addresses cannot be listed in advance (a wildcard such as *.svc.corp.example, a service behind a CDN): when a person with access resolves one of the names through the tunnel's resolver, the answered addresses are opened for that person's peers for the answer's time to live (1 minute to 1 hour). The resource has no target and is reached directly; addresses shared with other services are opened at the network layer too. A person who asks another resolver gets nothing opened.
+- `gateway` (String) For ssh and rdp: the remote gateway that makes the grant's session; empty takes the gateway that applies to the node. Without a gateway a grant opens the network only. The id of a `testudo_remote_gateway`.
 - `host_key` (String) For ssh: the target's public host key in authorized_keys form (such as /etc/ssh/ssh_host_ed25519_key.pub). The host CA signs it for the resource's names and addresses; installed as the target's HostCertificate, clients that trust the host CA connect by name without a prompt. A public key: nothing secret.
 - `labels` (Map of String) Key and value pairs for grouping and filtering objects; Testudo itself reads none of them.
 - `listeners` (Set of String) For https: the proxy services (protocol https, proxy mode) the resource is offered on. Their zones decide where it is exposed: a service in the VPN zone, one in the WAN zone, or both. The resource's names are routed there, behind a check of the person's grant. The id of a `testudo_lb_service`.
@@ -53,6 +53,7 @@ data "testudo_access_resource" "example" {
 - `target` (String) The address or network the resource is; or name a host (target host) instead.
 - `target_host` (String) A host object whose addresses are the target, in place of a target address; a host named by DNS names follows what they resolve to. Users reach it by the resource's virtual address, which is translated to the host's first address (of each family). The id of a `testudo_host`.
 - `targets` (Attributes List) For a network resource: more destinations (hosts, host groups, aliases, typed addresses and networks such as 10.20.0.0/24), reached directly; a grant opens them all together, and the resource still counts as one network. (see [below for nested schema](#nestedatt--targets))
+- `template` (String) For ssh and rdp with an external gateway: the ID of the Guacamole connection, holding the target's credentials, that is copied for every grant. A managed gateway has no templates: ssh logs in with the grant's certificate and rdp asks for the password.
 - `type` (String) How the resource is reached: network (firewall rules only), ssh or rdp (a brokered session), https (a web application through the proxy, by its names). One of `network`, `ssh`, `rdp`, `https`.
 - `updated_at` (String) When the object last changed; set by the server.
 - `updated_by` (String) The person or process that last changed the object; set by the server.
