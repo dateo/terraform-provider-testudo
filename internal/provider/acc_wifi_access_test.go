@@ -25,7 +25,7 @@ func TestAccWiFi(t *testing.T) {
 	nodeA, site := accForeignNodeAndSite(t)
 	nodeB := accSecondNode(t, site)
 	cred, radio, network, group := accName("wifipsk"), accName("radio"), accName("wifi"), accName("roam")
-	cfg := func(channel int, ssid string, noFast bool) string {
+	cfg := func(channel int, ssid, extra string) string {
 		return accConfig(fmt.Sprintf(`
 resource "testudo_credential" "psk" {
   name             = %[1]q
@@ -73,14 +73,13 @@ resource "testudo_wifi_network" "b" {
 resource "testudo_wifi_roaming_group" "g" {
   name            = %[4]q
   scope           = %[9]q
-  networks        = [testudo_wifi_network.a.id, testudo_wifi_network.b.id]
-  no_fast_roaming = %[10]t
-}
-`, cred, radio, network, group, nodeA, nodeB, channel, ssid, site, noFast))
+  networks = [testudo_wifi_network.a.id, testudo_wifi_network.b.id]
+%[10]s}
+`, cred, radio, network, group, nodeA, nodeB, channel, ssid, site, extra))
 	}
 	resource.Test(t, accLifecycle(t,
-		cfg(36, "tfacc-office", false),
-		cfg(40, "tfacc-office-2", true),
+		cfg(36, "tfacc-office", ""),
+		cfg(40, "tfacc-office-2", "  no_fast_roaming = true\n"),
 		[]string{"testudo_wifi_radio.a", "testudo_wifi_network.a", "testudo_wifi_roaming_group.g"},
 		resource.ComposeAggregateTestCheckFunc(
 			resource.TestCheckResourceAttrPair("testudo_wifi_network.a", "radio", "testudo_wifi_radio.a", "id"),
@@ -114,7 +113,7 @@ func accSecondNode(t *testing.T, site string) string {
 func TestAccAccessWorkflow(t *testing.T) {
 	accNeeds(t, "user", "access_resource", "access_policy", "holiday_calendar", "credential", "mdm_connection")
 	user, res, pol, cal, cred, mdm := accName("alice"), accName("res"), accName("pol"), accName("cal"), accName("mdmkey"), accName("mdm")
-	cfg := func(region, end, duration string) string {
+	cfg := func(region, end, duration, clientID string) string {
 		return accConfig(fmt.Sprintf(`
 resource "testudo_user" "alice" {
   name     = %[1]q
@@ -160,14 +159,14 @@ resource "testudo_mdm_connection" "intune" {
   name       = %[6]q
   type       = "intune"
   tenant_id  = "00000000-0000-4000-8000-0000000000a1"
-  client_id  = "00000000-0000-4000-8000-0000000000b2"
+  client_id  = %[10]q
   credential = testudo_credential.mdm.id
 }
-`, user, res, pol, cal, cred, mdm, region, end, duration))
+`, user, res, pol, cal, cred, mdm, region, end, duration, clientID))
 	}
 	resource.Test(t, accLifecycle(t,
-		cfg("DE-BY", "18:00", "1h"),
-		cfg("DE-BW", "19:00", "2h"),
+		cfg("DE-BY", "18:00", "1h", "00000000-0000-4000-8000-0000000000b2"),
+		cfg("DE-BW", "19:00", "2h", "00000000-0000-4000-8000-0000000000c3"),
 		[]string{"testudo_holiday_calendar.cal", "testudo_access_policy.p", "testudo_mdm_connection.intune"},
 		resource.ComposeAggregateTestCheckFunc(
 			resource.TestCheckTypeSetElemAttrPair("testudo_access_policy.p", "steps.0.users.*", "testudo_user.alice", "id"),
@@ -179,6 +178,7 @@ resource "testudo_mdm_connection" "intune" {
 			resource.TestCheckResourceAttr("testudo_holiday_calendar.cal", "regions.0", "DE-BW"),
 			resource.TestCheckResourceAttr("testudo_access_policy.p", "steps.1.end_time", "19:00"),
 			resource.TestCheckResourceAttr("testudo_access_policy.p", "steps.3.max_duration", "2h"),
+			resource.TestCheckResourceAttr("testudo_mdm_connection.intune", "client_id", "00000000-0000-4000-8000-0000000000c3"),
 		),
 	))
 }
