@@ -38,7 +38,7 @@ data "testudo_voucher_batch" "example" {
 - `made_with` (Attributes) MadeWith is the object this one was made with: the main object of a wizard's result (its NAT rule owns the filter rule that lets the traffic in), or what generated it. Empty for what people made. (see [below for nested schema](#nestedatt--made_with))
 - `overrides` (Attributes List) Values that replace the object's own fields at one site or node; empty means the same everywhere. (see [below for nested schema](#nestedatt--overrides))
 - `portal` (String) The captive portal the codes are for. The id of a `testudo_captive_portal`.
-- `scope` (String) Global or one site or one node. Defaults to `global`. Allowed here: `global`.
+- `scope` (String) Global or one site or one node. Defaults to `global`. Allowed here: `global`, `site`.
 - `updated_at` (String) When the object last changed; set by the server.
 - `updated_by` (String) The person or process that last changed the object; set by the server.
 - `valid_until` (String) The last day a code can be first used such as 2027-06-30; empty is no end.

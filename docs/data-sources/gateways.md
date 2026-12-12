@@ -39,7 +39,7 @@ Read-Only:
 - `created_by` (String) The person or process that created the object; set by the server.
 - `description` (String) Free text for people: what the object is for. Empty says nothing.
 - `enabled` (Boolean) A disabled gateway is not used for routes.
-- `group` (String) Gateways of one group share or back each other up by weight; empty is a group of its own.
+- `group` (String) Gateways of one group share the traffic (the lowest tier) or back each other up (higher tiers); empty is a group of its own.
 - `id` (String) The object's identifier (a UUID), stable for its whole life; references and kernel rules name it.
 - `interface` (String) The interface the gateway is reached on. The id of a `testudo_interface`.
 - `labels` (Map of String) Key and value pairs for grouping and filtering objects; Testudo itself reads none of them.
@@ -53,7 +53,7 @@ Read-Only:
 - `updated_by` (String) The person or process that last changed the object; set by the server.
 - `version` (Number) Counts the object's changes; a write must name the version it read (If-Match).
 - `vrf` (String) The VRF the gateway routes for; empty is the main table. The id of a `testudo_vrf`.
-- `weight` (Number) The gateway's share of traffic within its group; 0 makes it a backup.
+- `weight` (Number) Not used: the gateways of one tier share the traffic equally (FRR's static routes carry no weight), and a backup is a gateway of a higher tier.
 
 <a id="nestedatt--items--made_with"></a>
 ### Nested Schema for `items.made_with`

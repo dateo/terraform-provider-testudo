@@ -240,7 +240,6 @@ resource "testudo_gateway" "g" {
   vrf       = testudo_vrf.v.id
   group     = "uplinks"
   priority  = 10
-  weight    = 5
   monitor   = "198.51.100.254"
   enabled   = true
 }

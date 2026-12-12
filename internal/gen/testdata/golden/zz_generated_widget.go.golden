@@ -138,10 +138,10 @@ func widgetResourceSchema(ctx context.Context) rschema.Schema {
 			"ports":               rschema.ListAttribute{Optional: true, MarkdownDescription: "Ports.", ElementType: types.Int64Type, Validators: []validator.List{listvalidator.ValueInt64sAre(int64validator.AtLeast(1), int64validator.AtMost(65535))}},
 			"pubkey":              rschema.StringAttribute{Computed: true, MarkdownDescription: "The public key. Set by Testudo when the object is created.", PlanModifiers: []planmodifier.String{stringplanmodifier.UseStateForUnknown()}},
 			"scope":               rschema.StringAttribute{Optional: true, Computed: true, MarkdownDescription: "Global or one site or one node. Defaults to `global`. Allowed here: `global`, `site`.", Validators: []validator.String{stringvalidator.RegexMatches(regexp.MustCompile(`^(global|site:[0-9a-f-]{36})$`), "must be one of the scopes this kind allows: global, site"), stringvalidator.LengthAtLeast(1), stringvalidator.RegexMatches(regexp.MustCompile(`^(global|(site|node):[0-9a-f-]{36})$`), "must match ^(global|(site|node):[0-9a-f-]{36})$")}, Default: stringdefault.StaticString("global")},
-			"sources": rschema.ListNestedAttribute{Optional: true, MarkdownDescription: "Sources. Each entry names an object (`ref`) or a value typed in (`literal`); `negate` matches everything but the entry.", NestedObject: rschema.NestedAttributeObject{Attributes: map[string]rschema.Attribute{
-				"literal": rschema.StringAttribute{Optional: true, MarkdownDescription: "A value typed in instead of an object: an address or a network in CIDR form, or for services a port or a port range such as `8000-8100`."},
-				"negate":  rschema.BoolAttribute{Optional: true, MarkdownDescription: "Matches everything but this entry. Services cannot be negated."},
-				"ref":     rschema.StringAttribute{Optional: true, MarkdownDescription: "The object the entry names. Ids of `testudo_widget` or `testudo_site_zone` objects."},
+			"sources": rschema.ListNestedAttribute{Optional: true, MarkdownDescription: "Sources.", NestedObject: rschema.NestedAttributeObject{Attributes: map[string]rschema.Attribute{
+				"literal": rschema.StringAttribute{Optional: true, MarkdownDescription: "A value typed in instead of an object."},
+				"negate":  rschema.BoolAttribute{Optional: true, MarkdownDescription: "Matches everything but this term."},
+				"ref":     rschema.StringAttribute{Optional: true, MarkdownDescription: "The object the term names; empty for a literal. Ids of `testudo_widget` or `testudo_site_zone` objects."},
 			}}, Validators: []validator.List{listvalidator.SizeAtMost(64)}},
 			"starts_at":  rschema.StringAttribute{Optional: true, MarkdownDescription: "Starts."},
 			"tags":       rschema.ListAttribute{Optional: true, MarkdownDescription: "Tags.", ElementType: types.StringType, Validators: []validator.List{listvalidator.SizeAtLeast(1), listvalidator.SizeAtMost(4), listvalidator.ValueStringsAre(stringvalidator.OneOf("a", "b"))}},
@@ -203,10 +203,10 @@ func widgetDataSourceSchema(_ context.Context) dschema.Schema {
 			"ports":       dschema.ListAttribute{Computed: true, MarkdownDescription: "Ports.", ElementType: types.Int64Type},
 			"pubkey":      dschema.StringAttribute{Computed: true, MarkdownDescription: "The public key. Set by Testudo when the object is created."},
 			"scope":       dschema.StringAttribute{Computed: true, MarkdownDescription: "Global or one site or one node. Defaults to `global`. Allowed here: `global`, `site`."},
-			"sources": dschema.ListNestedAttribute{Computed: true, MarkdownDescription: "Sources. Each entry names an object (`ref`) or a value typed in (`literal`); `negate` matches everything but the entry.", NestedObject: dschema.NestedAttributeObject{Attributes: map[string]dschema.Attribute{
-				"literal": dschema.StringAttribute{Computed: true, MarkdownDescription: "A value typed in instead of an object: an address or a network in CIDR form, or for services a port or a port range such as `8000-8100`."},
-				"negate":  dschema.BoolAttribute{Computed: true, MarkdownDescription: "Matches everything but this entry. Services cannot be negated."},
-				"ref":     dschema.StringAttribute{Computed: true, MarkdownDescription: "The object the entry names. Ids of `testudo_widget` or `testudo_site_zone` objects."},
+			"sources": dschema.ListNestedAttribute{Computed: true, MarkdownDescription: "Sources.", NestedObject: dschema.NestedAttributeObject{Attributes: map[string]dschema.Attribute{
+				"literal": dschema.StringAttribute{Computed: true, MarkdownDescription: "A value typed in instead of an object."},
+				"negate":  dschema.BoolAttribute{Computed: true, MarkdownDescription: "Matches everything but this term."},
+				"ref":     dschema.StringAttribute{Computed: true, MarkdownDescription: "The object the term names; empty for a literal. Ids of `testudo_widget` or `testudo_site_zone` objects."},
 			}}},
 			"starts_at":  dschema.StringAttribute{Computed: true, MarkdownDescription: "Starts."},
 			"tags":       dschema.ListAttribute{Computed: true, MarkdownDescription: "Tags.", ElementType: types.StringType},
@@ -259,10 +259,10 @@ func widgetsDataSourceSchema(_ context.Context) dschema.Schema {
 				"ports":       dschema.ListAttribute{Computed: true, MarkdownDescription: "Ports.", ElementType: types.Int64Type},
 				"pubkey":      dschema.StringAttribute{Computed: true, MarkdownDescription: "The public key. Set by Testudo when the object is created."},
 				"scope":       dschema.StringAttribute{Computed: true, MarkdownDescription: "Global or one site or one node. Defaults to `global`. Allowed here: `global`, `site`."},
-				"sources": dschema.ListNestedAttribute{Computed: true, MarkdownDescription: "Sources. Each entry names an object (`ref`) or a value typed in (`literal`); `negate` matches everything but the entry.", NestedObject: dschema.NestedAttributeObject{Attributes: map[string]dschema.Attribute{
-					"literal": dschema.StringAttribute{Computed: true, MarkdownDescription: "A value typed in instead of an object: an address or a network in CIDR form, or for services a port or a port range such as `8000-8100`."},
-					"negate":  dschema.BoolAttribute{Computed: true, MarkdownDescription: "Matches everything but this entry. Services cannot be negated."},
-					"ref":     dschema.StringAttribute{Computed: true, MarkdownDescription: "The object the entry names. Ids of `testudo_widget` or `testudo_site_zone` objects."},
+				"sources": dschema.ListNestedAttribute{Computed: true, MarkdownDescription: "Sources.", NestedObject: dschema.NestedAttributeObject{Attributes: map[string]dschema.Attribute{
+					"literal": dschema.StringAttribute{Computed: true, MarkdownDescription: "A value typed in instead of an object."},
+					"negate":  dschema.BoolAttribute{Computed: true, MarkdownDescription: "Matches everything but this term."},
+					"ref":     dschema.StringAttribute{Computed: true, MarkdownDescription: "The object the term names; empty for a literal. Ids of `testudo_widget` or `testudo_site_zone` objects."},
 				}}},
 				"starts_at":  dschema.StringAttribute{Computed: true, MarkdownDescription: "Starts."},
 				"tags":       dschema.ListAttribute{Computed: true, MarkdownDescription: "Tags.", ElementType: types.StringType},

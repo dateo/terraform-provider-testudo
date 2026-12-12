@@ -16,8 +16,8 @@ Every change is applied in Testudo right away and confirmed by the provider (com
 ## Example Usage
 
 ```terraform
-# A gateway is a next hop on an interface. Gateways of one group share the
-# traffic by weight, and the one with the lowest priority is used first.
+# A gateway is a next hop on an interface. Gateways of one group and the
+# same priority share the traffic; a higher priority is a backup tier.
 resource "testudo_gateway" "isp_a" {
   name      = "isp-a"
   scope     = "node:3f2c9e5e-7a41-4c1e-9a55-0d6f1b2c4e10"
@@ -25,7 +25,6 @@ resource "testudo_gateway" "isp_a" {
   interface = testudo_interface.uplink_a.id
   group     = "internet"
   priority  = 10
-  weight    = 1
   monitor   = "198.51.100.1"
   enabled   = true
 }
@@ -45,14 +44,13 @@ resource "testudo_gateway" "isp_a" {
 
 - `description` (String) Free text for people: what the object is for. Empty says nothing.
 - `enabled` (Boolean) A disabled gateway is not used for routes.
-- `group` (String) Gateways of one group share or back each other up by weight; empty is a group of its own.
+- `group` (String) Gateways of one group share the traffic (the lowest tier) or back each other up (higher tiers); empty is a group of its own.
 - `labels` (Map of String) Key and value pairs for grouping and filtering objects; Testudo itself reads none of them.
 - `monitor` (String) Probed to decide whether the gateway is up.
 - `overrides` (Attributes List) Values that replace the object's own fields at one site or node; empty means the same everywhere. (see [below for nested schema](#nestedatt--overrides))
 - `priority` (Number) Lower tiers are preferred; equal tiers balance.
 - `timeouts` (Attributes) (see [below for nested schema](#nestedatt--timeouts))
 - `vrf` (String) The VRF the gateway routes for; empty is the main table. The id of a `testudo_vrf`.
-- `weight` (Number) The gateway's share of traffic within its group; 0 makes it a backup.
 
 ### Read-Only
 
@@ -63,6 +61,7 @@ resource "testudo_gateway" "isp_a" {
 - `updated_at` (String) When the object last changed; set by the server.
 - `updated_by` (String) The person or process that last changed the object; set by the server.
 - `version` (Number) Counts the object's changes; a write must name the version it read (If-Match).
+- `weight` (Number) Not used: the gateways of one tier share the traffic equally (FRR's static routes carry no weight), and a backup is a gateway of a higher tier.
 
 <a id="nestedatt--overrides"></a>
 ### Nested Schema for `overrides`

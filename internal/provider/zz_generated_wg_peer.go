@@ -47,6 +47,7 @@ var wgPeerKind = &kindSpec{
 			{Name: "id", JSON: "id", Type: tString, ReadOnly: true},
 			{Name: "kind", JSON: "kind", Type: tString, ReadOnly: true},
 		}},
+		{Name: "mobile_device", JSON: "mobile_device", Type: tString},
 		{Name: "name", JSON: "name", Type: tString},
 		{Name: "overrides", JSON: "overrides", Type: tListObject, Attrs: []*attrSpec{
 			{Name: "scope", JSON: "scope", Type: tString},
@@ -95,7 +96,8 @@ func wgPeerResourceSchema(ctx context.Context) rschema.Schema {
 				"id":   rschema.StringAttribute{Computed: true, MarkdownDescription: "The identifier of the object named."},
 				"kind": rschema.StringAttribute{Computed: true, MarkdownDescription: "The kind of the object named, such as nat_rule."},
 			}},
-			"name": rschema.StringAttribute{Required: true, MarkdownDescription: "Unique per type; letters digits dot dash underscore.", Validators: []validator.String{stringvalidator.LengthAtLeast(1), stringvalidator.RegexMatches(regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._-]{0,62}$`), "must match ^[A-Za-z0-9][A-Za-z0-9._-]{0,62}$")}},
+			"mobile_device": rschema.StringAttribute{Optional: true, MarkdownDescription: "The Testudo app's own peer on this phone (ADR 0042); unpairing the phone removes it. The id of a `testudo_mobile_device`."},
+			"name":          rschema.StringAttribute{Required: true, MarkdownDescription: "Unique per type; letters digits dot dash underscore.", Validators: []validator.String{stringvalidator.LengthAtLeast(1), stringvalidator.RegexMatches(regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._-]{0,62}$`), "must match ^[A-Za-z0-9][A-Za-z0-9._-]{0,62}$")}},
 			"overrides": rschema.ListNestedAttribute{Optional: true, MarkdownDescription: "Values that replace the object's own fields at one site or node; empty means the same everywhere.", NestedObject: rschema.NestedAttributeObject{Attributes: map[string]rschema.Attribute{
 				"scope":  rschema.StringAttribute{Required: true, MarkdownDescription: "The site or node where the values apply.", Validators: []validator.String{stringvalidator.LengthAtLeast(1), stringvalidator.RegexMatches(regexp.MustCompile(`^(global|(site|node):[0-9a-f-]{36})$`), "must match ^(global|(site|node):[0-9a-f-]{36})$"), stringvalidator.NoneOf("global")}},
 				"values": rschema.StringAttribute{Required: true, MarkdownDescription: "The fields replaced there and their values, by JSON name. A JSON object; use `jsonencode()`.", CustomType: jsontypes.NormalizedType{}},
@@ -136,7 +138,8 @@ func wgPeerDataSourceSchema(_ context.Context) dschema.Schema {
 				"id":   dschema.StringAttribute{Computed: true, MarkdownDescription: "The identifier of the object named."},
 				"kind": dschema.StringAttribute{Computed: true, MarkdownDescription: "The kind of the object named, such as nat_rule."},
 			}},
-			"name": dschema.StringAttribute{Optional: true, Computed: true, MarkdownDescription: "Unique per type; letters digits dot dash underscore."},
+			"mobile_device": dschema.StringAttribute{Computed: true, MarkdownDescription: "The Testudo app's own peer on this phone (ADR 0042); unpairing the phone removes it. The id of a `testudo_mobile_device`."},
+			"name":          dschema.StringAttribute{Optional: true, Computed: true, MarkdownDescription: "Unique per type; letters digits dot dash underscore."},
 			"overrides": dschema.ListNestedAttribute{Computed: true, MarkdownDescription: "Values that replace the object's own fields at one site or node; empty means the same everywhere.", NestedObject: dschema.NestedAttributeObject{Attributes: map[string]dschema.Attribute{
 				"scope":  dschema.StringAttribute{Computed: true, MarkdownDescription: "The site or node where the values apply."},
 				"values": dschema.StringAttribute{Computed: true, MarkdownDescription: "The fields replaced there and their values, by JSON name. A JSON object; use `jsonencode()`.", CustomType: jsontypes.NormalizedType{}},
@@ -174,7 +177,8 @@ func wgPeersDataSourceSchema(_ context.Context) dschema.Schema {
 					"id":   dschema.StringAttribute{Computed: true, MarkdownDescription: "The identifier of the object named."},
 					"kind": dschema.StringAttribute{Computed: true, MarkdownDescription: "The kind of the object named, such as nat_rule."},
 				}},
-				"name": dschema.StringAttribute{Computed: true, MarkdownDescription: "Unique per type; letters digits dot dash underscore."},
+				"mobile_device": dschema.StringAttribute{Computed: true, MarkdownDescription: "The Testudo app's own peer on this phone (ADR 0042); unpairing the phone removes it. The id of a `testudo_mobile_device`."},
+				"name":          dschema.StringAttribute{Computed: true, MarkdownDescription: "Unique per type; letters digits dot dash underscore."},
 				"overrides": dschema.ListNestedAttribute{Computed: true, MarkdownDescription: "Values that replace the object's own fields at one site or node; empty means the same everywhere.", NestedObject: dschema.NestedAttributeObject{Attributes: map[string]dschema.Attribute{
 					"scope":  dschema.StringAttribute{Computed: true, MarkdownDescription: "The site or node where the values apply."},
 					"values": dschema.StringAttribute{Computed: true, MarkdownDescription: "The fields replaced there and their values, by JSON name. A JSON object; use `jsonencode()`.", CustomType: jsontypes.NormalizedType{}},

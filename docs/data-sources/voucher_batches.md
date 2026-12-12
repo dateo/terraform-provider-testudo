@@ -46,7 +46,7 @@ Read-Only:
 - `name` (String) Unique per type; letters digits dot dash underscore.
 - `overrides` (Attributes List) Values that replace the object's own fields at one site or node; empty means the same everywhere. (see [below for nested schema](#nestedatt--items--overrides))
 - `portal` (String) The captive portal the codes are for. The id of a `testudo_captive_portal`.
-- `scope` (String) Global or one site or one node. Defaults to `global`. Allowed here: `global`.
+- `scope` (String) Global or one site or one node. Defaults to `global`. Allowed here: `global`, `site`.
 - `updated_at` (String) When the object last changed; set by the server.
 - `updated_by` (String) The person or process that last changed the object; set by the server.
 - `valid_until` (String) The last day a code can be first used such as 2027-06-30; empty is no end.

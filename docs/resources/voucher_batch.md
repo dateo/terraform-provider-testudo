@@ -43,7 +43,7 @@ resource "testudo_voucher_batch" "event" {
 - `enabled` (Boolean) A disabled batch's codes let nobody in.
 - `labels` (Map of String) Key and value pairs for grouping and filtering objects; Testudo itself reads none of them.
 - `overrides` (Attributes List) Values that replace the object's own fields at one site or node; empty means the same everywhere. (see [below for nested schema](#nestedatt--overrides))
-- `scope` (String) Global or one site or one node. Defaults to `global`. Allowed here: `global`.
+- `scope` (String) Global or one site or one node. Defaults to `global`. Allowed here: `global`, `site`.
 - `timeouts` (Attributes) (see [below for nested schema](#nestedatt--timeouts))
 - `valid_until` (String) The last day a code can be first used such as 2027-06-30; empty is no end.
 

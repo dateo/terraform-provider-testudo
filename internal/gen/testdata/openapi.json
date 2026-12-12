@@ -228,9 +228,24 @@
      },
      "sources": {
       "items": {
-       "format": "uuid",
-       "type": "string",
-       "x-ref": "widget|zone"
+       "additionalProperties": false,
+       "properties": {
+        "literal": {
+         "description": "A value typed in instead of an object.",
+         "type": "string"
+        },
+        "negate": {
+         "description": "Matches everything but this term.",
+         "type": "boolean"
+        },
+        "ref": {
+         "description": "The object the term names; empty for a literal.",
+         "format": "uuid",
+         "type": "string",
+         "x-ref": "widget|zone"
+        }
+       },
+       "type": "object"
       },
       "maxItems": 64,
       "title": "Sources",

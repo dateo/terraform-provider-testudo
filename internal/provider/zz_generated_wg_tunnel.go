@@ -11,6 +11,7 @@ import (
 	"github.com/hashicorp/terraform-plugin-framework-validators/int64validator"
 	"github.com/hashicorp/terraform-plugin-framework-validators/listvalidator"
 	"github.com/hashicorp/terraform-plugin-framework-validators/mapvalidator"
+	"github.com/hashicorp/terraform-plugin-framework-validators/setvalidator"
 	"github.com/hashicorp/terraform-plugin-framework-validators/stringvalidator"
 	"github.com/hashicorp/terraform-plugin-framework/datasource"
 	dschema "github.com/hashicorp/terraform-plugin-framework/datasource/schema"
@@ -38,6 +39,10 @@ var wgTunnelKind = &kindSpec{
 		{Name: "dns", JSON: "dns", Type: tList, Elem: tString},
 		{Name: "enabled", JSON: "enabled", Type: tBool},
 		{Name: "endpoint", JSON: "endpoint", Type: tString},
+		{Name: "group_resources", JSON: "group_resources", Type: tListObject, Attrs: []*attrSpec{
+			{Name: "group", JSON: "group", Type: tString},
+			{Name: "resources", JSON: "resources", Type: tSet, Elem: tString},
+		}},
 		{Name: "id", JSON: "id", Type: tString, ReadOnly: true},
 		{Name: "labels", JSON: "labels", Type: tMap, Elem: tString},
 		{Name: "listen_port", JSON: "listen_port", Type: tInt64},
@@ -88,9 +93,13 @@ func wgTunnelResourceSchema(ctx context.Context) rschema.Schema {
 			"dns":           rschema.ListAttribute{Optional: true, MarkdownDescription: "The DNS servers given to clients in their configuration.", ElementType: types.StringType, Validators: []validator.List{listvalidator.SizeAtMost(4)}},
 			"enabled":       rschema.BoolAttribute{Optional: true, MarkdownDescription: "A disabled tunnel is kept but not configured."},
 			"endpoint":      rschema.StringAttribute{Optional: true, MarkdownDescription: "Host:port that clients connect to; written into client configurations."},
-			"id":            rschema.StringAttribute{Computed: true, MarkdownDescription: "The object's identifier (a UUID), stable for its whole life; references and kernel rules name it.", PlanModifiers: []planmodifier.String{stringplanmodifier.UseStateForUnknown()}},
-			"labels":        rschema.MapAttribute{Optional: true, MarkdownDescription: "Key and value pairs for grouping and filtering objects; Testudo itself reads none of them.", ElementType: types.StringType, Validators: []validator.Map{mapvalidator.SizeAtMost(32)}},
-			"listen_port":   rschema.Int64Attribute{Required: true, MarkdownDescription: "The UDP port the tunnel listens on.", Validators: []validator.Int64{int64validator.AtLeast(1), int64validator.AtMost(65535)}},
+			"group_resources": rschema.ListNestedAttribute{Optional: true, MarkdownDescription: "Per group of its users, resources whose addresses the clients of members always route into the tunnel, beside their standing access and grants in force; they only route, what a member may reach is still up to policies and grants.", NestedObject: rschema.NestedAttributeObject{Attributes: map[string]rschema.Attribute{
+				"group":     rschema.StringAttribute{Required: true, MarkdownDescription: "The group whose members get the routes. The id of a `testudo_group`."},
+				"resources": rschema.SetAttribute{Required: true, MarkdownDescription: "The resources whose addresses the members' clients route into the tunnel. The id of a `testudo_access_resource`.", ElementType: types.StringType, Validators: []validator.Set{setvalidator.SizeAtLeast(1), setvalidator.SizeAtMost(64)}},
+			}}, Validators: []validator.List{listvalidator.SizeAtMost(32)}},
+			"id":          rschema.StringAttribute{Computed: true, MarkdownDescription: "The object's identifier (a UUID), stable for its whole life; references and kernel rules name it.", PlanModifiers: []planmodifier.String{stringplanmodifier.UseStateForUnknown()}},
+			"labels":      rschema.MapAttribute{Optional: true, MarkdownDescription: "Key and value pairs for grouping and filtering objects; Testudo itself reads none of them.", ElementType: types.StringType, Validators: []validator.Map{mapvalidator.SizeAtMost(32)}},
+			"listen_port": rschema.Int64Attribute{Required: true, MarkdownDescription: "The UDP port the tunnel listens on.", Validators: []validator.Int64{int64validator.AtLeast(1), int64validator.AtMost(65535)}},
 			"made_with": rschema.SingleNestedAttribute{Computed: true, MarkdownDescription: "MadeWith is the object this one was made with: the main object of a wizard's result (its NAT rule owns the filter rule that lets the traffic in), or what generated it. Empty for what people made.", Attributes: map[string]rschema.Attribute{
 				"id":   rschema.StringAttribute{Computed: true, MarkdownDescription: "The identifier of the object named."},
 				"kind": rschema.StringAttribute{Computed: true, MarkdownDescription: "The kind of the object named, such as nat_rule."},
@@ -130,9 +139,13 @@ func wgTunnelDataSourceSchema(_ context.Context) dschema.Schema {
 			"dns":           dschema.ListAttribute{Computed: true, MarkdownDescription: "The DNS servers given to clients in their configuration.", ElementType: types.StringType},
 			"enabled":       dschema.BoolAttribute{Computed: true, MarkdownDescription: "A disabled tunnel is kept but not configured."},
 			"endpoint":      dschema.StringAttribute{Computed: true, MarkdownDescription: "Host:port that clients connect to; written into client configurations."},
-			"id":            dschema.StringAttribute{Optional: true, Computed: true, MarkdownDescription: "The object's identifier (a UUID), stable for its whole life; references and kernel rules name it."},
-			"labels":        dschema.MapAttribute{Computed: true, MarkdownDescription: "Key and value pairs for grouping and filtering objects; Testudo itself reads none of them.", ElementType: types.StringType},
-			"listen_port":   dschema.Int64Attribute{Computed: true, MarkdownDescription: "The UDP port the tunnel listens on."},
+			"group_resources": dschema.ListNestedAttribute{Computed: true, MarkdownDescription: "Per group of its users, resources whose addresses the clients of members always route into the tunnel, beside their standing access and grants in force; they only route, what a member may reach is still up to policies and grants.", NestedObject: dschema.NestedAttributeObject{Attributes: map[string]dschema.Attribute{
+				"group":     dschema.StringAttribute{Computed: true, MarkdownDescription: "The group whose members get the routes. The id of a `testudo_group`."},
+				"resources": dschema.SetAttribute{Computed: true, MarkdownDescription: "The resources whose addresses the members' clients route into the tunnel. The id of a `testudo_access_resource`.", ElementType: types.StringType},
+			}}},
+			"id":          dschema.StringAttribute{Optional: true, Computed: true, MarkdownDescription: "The object's identifier (a UUID), stable for its whole life; references and kernel rules name it."},
+			"labels":      dschema.MapAttribute{Computed: true, MarkdownDescription: "Key and value pairs for grouping and filtering objects; Testudo itself reads none of them.", ElementType: types.StringType},
+			"listen_port": dschema.Int64Attribute{Computed: true, MarkdownDescription: "The UDP port the tunnel listens on."},
 			"made_with": dschema.SingleNestedAttribute{Computed: true, MarkdownDescription: "MadeWith is the object this one was made with: the main object of a wizard's result (its NAT rule owns the filter rule that lets the traffic in), or what generated it. Empty for what people made.", Attributes: map[string]dschema.Attribute{
 				"id":   dschema.StringAttribute{Computed: true, MarkdownDescription: "The identifier of the object named."},
 				"kind": dschema.StringAttribute{Computed: true, MarkdownDescription: "The kind of the object named, such as nat_rule."},
@@ -169,9 +182,13 @@ func wgTunnelsDataSourceSchema(_ context.Context) dschema.Schema {
 				"dns":           dschema.ListAttribute{Computed: true, MarkdownDescription: "The DNS servers given to clients in their configuration.", ElementType: types.StringType},
 				"enabled":       dschema.BoolAttribute{Computed: true, MarkdownDescription: "A disabled tunnel is kept but not configured."},
 				"endpoint":      dschema.StringAttribute{Computed: true, MarkdownDescription: "Host:port that clients connect to; written into client configurations."},
-				"id":            dschema.StringAttribute{Computed: true, MarkdownDescription: "The object's identifier (a UUID), stable for its whole life; references and kernel rules name it."},
-				"labels":        dschema.MapAttribute{Computed: true, MarkdownDescription: "Key and value pairs for grouping and filtering objects; Testudo itself reads none of them.", ElementType: types.StringType},
-				"listen_port":   dschema.Int64Attribute{Computed: true, MarkdownDescription: "The UDP port the tunnel listens on."},
+				"group_resources": dschema.ListNestedAttribute{Computed: true, MarkdownDescription: "Per group of its users, resources whose addresses the clients of members always route into the tunnel, beside their standing access and grants in force; they only route, what a member may reach is still up to policies and grants.", NestedObject: dschema.NestedAttributeObject{Attributes: map[string]dschema.Attribute{
+					"group":     dschema.StringAttribute{Computed: true, MarkdownDescription: "The group whose members get the routes. The id of a `testudo_group`."},
+					"resources": dschema.SetAttribute{Computed: true, MarkdownDescription: "The resources whose addresses the members' clients route into the tunnel. The id of a `testudo_access_resource`.", ElementType: types.StringType},
+				}}},
+				"id":          dschema.StringAttribute{Computed: true, MarkdownDescription: "The object's identifier (a UUID), stable for its whole life; references and kernel rules name it."},
+				"labels":      dschema.MapAttribute{Computed: true, MarkdownDescription: "Key and value pairs for grouping and filtering objects; Testudo itself reads none of them.", ElementType: types.StringType},
+				"listen_port": dschema.Int64Attribute{Computed: true, MarkdownDescription: "The UDP port the tunnel listens on."},
 				"made_with": dschema.SingleNestedAttribute{Computed: true, MarkdownDescription: "MadeWith is the object this one was made with: the main object of a wizard's result (its NAT rule owns the filter rule that lets the traffic in), or what generated it. Empty for what people made.", Attributes: map[string]dschema.Attribute{
 					"id":   dschema.StringAttribute{Computed: true, MarkdownDescription: "The identifier of the object named."},
 					"kind": dschema.StringAttribute{Computed: true, MarkdownDescription: "The kind of the object named, such as nat_rule."},

@@ -97,6 +97,15 @@ var accKinds = map[string]string{
 	"testudo_middleware":            "middlewares",
 	"testudo_certificate_authority": "certificate-authorities",
 	"testudo_certificate":           "certificates",
+	"testudo_wifi_radio":            "wifi-radios",
+	"testudo_wifi_network":          "wifi-networks",
+	"testudo_wifi_roaming_group":    "wifi-roaming-groups",
+	"testudo_holiday_calendar":      "holiday-calendars",
+	"testudo_mdm_connection":        "mdm-connections",
+	"testudo_sign_in_settings":      "sign-in-settings",
+	"testudo_snmp_profile":          "snmp-profiles",
+	"testudo_network_device":        "network-devices",
+	"testudo_infra_discovery":       "infra-discoveries",
 }
 
 // accCheckDestroyed checks that every testudo resource of the last state is

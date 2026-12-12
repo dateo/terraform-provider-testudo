@@ -62,11 +62,13 @@ resource "testudo_access_resource" "web1_http" {
 - `login` (String) The account name a brokered session logs in with; empty asks the person at connection time.
 - `names` (List of String) The DNS names users reach the resource by, such as db1.corp.example; the resolver that answers on the WireGuard interfaces answers them. A wildcard is not supported yet.
 - `overrides` (Attributes List) Values that replace the object's own fields at one site or node; empty means the same everywhere. (see [below for nested schema](#nestedatt--overrides))
+- `pauses_standing` (Boolean) While a grant to this resource is in force, the person's standing access is paused; their other grants stay.
 - `ports` (String) The ports opened to the target, such as 22 or 8000-8100; empty means all ports of the protocol.
 - `reach` (String) How users reach the resource: virtual (an address of the access settings' virtual pool, translated to the target on the tunnel's members) or direct (the target itself). Empty is virtual when the resource has names and direct when it has none. Not used by https resources, which are reached through the proxy. One of `virtual`, `direct`.
 - `scope` (String) Global or one site or one node. Defaults to `global`. Allowed here: `global`, `site`, `node`.
 - `target` (String) The address or network the resource is; or name a host (target host) instead.
 - `target_host` (String) A host object whose addresses are the target, in place of a target address; a host named by DNS names follows what they resolve to. Users reach it by the resource's virtual address, which is translated to the host's first address (of each family). The id of a `testudo_host`.
+- `targets` (Attributes List) For a network resource: more destinations (hosts, host groups, aliases, typed addresses and networks such as 10.20.0.0/24), reached directly; a grant opens them all together, and the resource still counts as one network. (see [below for nested schema](#nestedatt--targets))
 - `timeouts` (Attributes) (see [below for nested schema](#nestedatt--timeouts))
 
 ### Read-Only
@@ -87,6 +89,16 @@ Required:
 
 - `scope` (String) The site or node where the values apply.
 - `values` (String) The fields replaced there and their values, by JSON name. A JSON object; use `jsonencode()`.
+
+
+<a id="nestedatt--targets"></a>
+### Nested Schema for `targets`
+
+Optional:
+
+- `literal` (String) A value typed in instead of an object: an address or network, or a port or port range.
+- `negate` (Boolean) Matches everything but this term.
+- `ref` (String) The object the term names; empty for a literal.
 
 
 <a id="nestedatt--timeouts"></a>

@@ -98,11 +98,13 @@ resource "testudo_access_resource" "ssh" {
 }
 
 resource "testudo_access_policy" "p" {
-  name              = %[3]q
-  resource          = testudo_access_resource.ssh.id
-  users             = [testudo_user.alice.id]
-  max_duration      = %[5]q
-  requires_approval = true
+  name     = %[3]q
+  resource = testudo_access_resource.ssh.id
+  steps = [
+    { type = "who", users = [testudo_user.alice.id] },
+    { type = "approval" },
+    { type = "grant", max_duration = %[5]q },
+  ]
 }
 `, "", res, pol, user, duration, port))
 	}
@@ -113,10 +115,10 @@ resource "testudo_access_policy" "p" {
 		resource.ComposeAggregateTestCheckFunc(
 			resource.TestCheckResourceAttr("testudo_access_resource.ssh", "target", "198.51.100.90"),
 			resource.TestCheckResourceAttrPair("testudo_access_policy.p", "resource", "testudo_access_resource.ssh", "id"),
-			resource.TestCheckTypeSetElemAttrPair("testudo_access_policy.p", "users.*", "testudo_user.alice", "id"),
+			resource.TestCheckTypeSetElemAttrPair("testudo_access_policy.p", "steps.0.users.*", "testudo_user.alice", "id"),
 		),
 		resource.ComposeAggregateTestCheckFunc(
-			resource.TestCheckResourceAttr("testudo_access_policy.p", "max_duration", "2h"),
+			resource.TestCheckResourceAttr("testudo_access_policy.p", "steps.2.max_duration", "2h"),
 			resource.TestCheckResourceAttr("testudo_access_resource.ssh", "ports", "2222"),
 		),
 	))
