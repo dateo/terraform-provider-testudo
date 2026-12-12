@@ -33,6 +33,7 @@ var bridgeKind = &kindSpec{
 		{Name: "description", JSON: "description", Type: tString},
 		{Name: "device", JSON: "device", Type: tString},
 		{Name: "enabled", JSON: "enabled", Type: tBool},
+		{Name: "filter_ports", JSON: "filter_ports", Type: tBool},
 		{Name: "id", JSON: "id", Type: tString, ReadOnly: true},
 		{Name: "labels", JSON: "labels", Type: tMap, Elem: tString},
 		{Name: "made_with", JSON: "made_with", Type: tObject, ReadOnly: true, Attrs: []*attrSpec{
@@ -70,13 +71,14 @@ func bridgeResourceSchema(ctx context.Context) rschema.Schema {
 	return rschema.Schema{
 		MarkdownDescription: "Manages a Testudo bridge (`/api/v1/bridges`).\n\nEvery change is applied in Testudo right away and confirmed by the provider (commit-confirm); see the commit-confirm guide. Import by id.",
 		Attributes: map[string]rschema.Attribute{
-			"created_at":  rschema.StringAttribute{Computed: true, MarkdownDescription: "When the object was created; set by the server.", PlanModifiers: []planmodifier.String{stringplanmodifier.UseStateForUnknown()}},
-			"created_by":  rschema.StringAttribute{Computed: true, MarkdownDescription: "The person or process that created the object; set by the server.", PlanModifiers: []planmodifier.String{stringplanmodifier.UseStateForUnknown()}},
-			"description": rschema.StringAttribute{Optional: true, MarkdownDescription: "Free text for people: what the object is for. Empty says nothing.", Validators: []validator.String{stringvalidator.LengthAtMost(512)}},
-			"device":      rschema.StringAttribute{Required: true, MarkdownDescription: "Name of the bridge such as br0.", Validators: []validator.String{stringvalidator.LengthAtLeast(1), stringvalidator.RegexMatches(regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._@-]{0,14}$`), "must match ^[A-Za-z0-9][A-Za-z0-9._@-]{0,14}$")}},
-			"enabled":     rschema.BoolAttribute{Optional: true, MarkdownDescription: "A disabled bridge is kept but not configured."},
-			"id":          rschema.StringAttribute{Computed: true, MarkdownDescription: "The object's identifier (a UUID), stable for its whole life; references and kernel rules name it.", PlanModifiers: []planmodifier.String{stringplanmodifier.UseStateForUnknown()}},
-			"labels":      rschema.MapAttribute{Optional: true, MarkdownDescription: "Key and value pairs for grouping and filtering objects; Testudo itself reads none of them.", ElementType: types.StringType, Validators: []validator.Map{mapvalidator.SizeAtMost(32)}},
+			"created_at":   rschema.StringAttribute{Computed: true, MarkdownDescription: "When the object was created; set by the server.", PlanModifiers: []planmodifier.String{stringplanmodifier.UseStateForUnknown()}},
+			"created_by":   rschema.StringAttribute{Computed: true, MarkdownDescription: "The person or process that created the object; set by the server.", PlanModifiers: []planmodifier.String{stringplanmodifier.UseStateForUnknown()}},
+			"description":  rschema.StringAttribute{Optional: true, MarkdownDescription: "Free text for people: what the object is for. Empty says nothing.", Validators: []validator.String{stringvalidator.LengthAtMost(512)}},
+			"device":       rschema.StringAttribute{Required: true, MarkdownDescription: "Name of the bridge such as br0.", Validators: []validator.String{stringvalidator.LengthAtLeast(1), stringvalidator.RegexMatches(regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._@-]{0,14}$`), "must match ^[A-Za-z0-9][A-Za-z0-9._@-]{0,14}$")}},
+			"enabled":      rschema.BoolAttribute{Optional: true, MarkdownDescription: "A disabled bridge is kept but not configured."},
+			"filter_ports": rschema.BoolAttribute{Optional: true, MarkdownDescription: "Hands the IP traffic between the bridge's ports to the packet filter (br_netfilter, for this bridge alone): the firewall's rules then also apply to hosts on the same segment, and traffic inside the bridge's zone passes only as the zone (Allow traffic inside the zone) and the rules say. Hosts behind another switch on one port still reach each other there."},
+			"id":           rschema.StringAttribute{Computed: true, MarkdownDescription: "The object's identifier (a UUID), stable for its whole life; references and kernel rules name it.", PlanModifiers: []planmodifier.String{stringplanmodifier.UseStateForUnknown()}},
+			"labels":       rschema.MapAttribute{Optional: true, MarkdownDescription: "Key and value pairs for grouping and filtering objects; Testudo itself reads none of them.", ElementType: types.StringType, Validators: []validator.Map{mapvalidator.SizeAtMost(32)}},
 			"made_with": rschema.SingleNestedAttribute{Computed: true, MarkdownDescription: "MadeWith is the object this one was made with: the main object of a wizard's result (its NAT rule owns the filter rule that lets the traffic in), or what generated it. Empty for what people made.", Attributes: map[string]rschema.Attribute{
 				"id":   rschema.StringAttribute{Computed: true, MarkdownDescription: "The identifier of the object named."},
 				"kind": rschema.StringAttribute{Computed: true, MarkdownDescription: "The kind of the object named, such as nat_rule."},
@@ -106,13 +108,14 @@ func bridgeDataSourceSchema(_ context.Context) dschema.Schema {
 	return dschema.Schema{
 		MarkdownDescription: "Looks up one Testudo bridge by `id` or `name`.",
 		Attributes: map[string]dschema.Attribute{
-			"created_at":  dschema.StringAttribute{Computed: true, MarkdownDescription: "When the object was created; set by the server."},
-			"created_by":  dschema.StringAttribute{Computed: true, MarkdownDescription: "The person or process that created the object; set by the server."},
-			"description": dschema.StringAttribute{Computed: true, MarkdownDescription: "Free text for people: what the object is for. Empty says nothing."},
-			"device":      dschema.StringAttribute{Computed: true, MarkdownDescription: "Name of the bridge such as br0."},
-			"enabled":     dschema.BoolAttribute{Computed: true, MarkdownDescription: "A disabled bridge is kept but not configured."},
-			"id":          dschema.StringAttribute{Optional: true, Computed: true, MarkdownDescription: "The object's identifier (a UUID), stable for its whole life; references and kernel rules name it."},
-			"labels":      dschema.MapAttribute{Computed: true, MarkdownDescription: "Key and value pairs for grouping and filtering objects; Testudo itself reads none of them.", ElementType: types.StringType},
+			"created_at":   dschema.StringAttribute{Computed: true, MarkdownDescription: "When the object was created; set by the server."},
+			"created_by":   dschema.StringAttribute{Computed: true, MarkdownDescription: "The person or process that created the object; set by the server."},
+			"description":  dschema.StringAttribute{Computed: true, MarkdownDescription: "Free text for people: what the object is for. Empty says nothing."},
+			"device":       dschema.StringAttribute{Computed: true, MarkdownDescription: "Name of the bridge such as br0."},
+			"enabled":      dschema.BoolAttribute{Computed: true, MarkdownDescription: "A disabled bridge is kept but not configured."},
+			"filter_ports": dschema.BoolAttribute{Computed: true, MarkdownDescription: "Hands the IP traffic between the bridge's ports to the packet filter (br_netfilter, for this bridge alone): the firewall's rules then also apply to hosts on the same segment, and traffic inside the bridge's zone passes only as the zone (Allow traffic inside the zone) and the rules say. Hosts behind another switch on one port still reach each other there."},
+			"id":           dschema.StringAttribute{Optional: true, Computed: true, MarkdownDescription: "The object's identifier (a UUID), stable for its whole life; references and kernel rules name it."},
+			"labels":       dschema.MapAttribute{Computed: true, MarkdownDescription: "Key and value pairs for grouping and filtering objects; Testudo itself reads none of them.", ElementType: types.StringType},
 			"made_with": dschema.SingleNestedAttribute{Computed: true, MarkdownDescription: "MadeWith is the object this one was made with: the main object of a wizard's result (its NAT rule owns the filter rule that lets the traffic in), or what generated it. Empty for what people made.", Attributes: map[string]dschema.Attribute{
 				"id":   dschema.StringAttribute{Computed: true, MarkdownDescription: "The identifier of the object named."},
 				"kind": dschema.StringAttribute{Computed: true, MarkdownDescription: "The kind of the object named, such as nat_rule."},
@@ -139,13 +142,14 @@ func bridgesDataSourceSchema(_ context.Context) dschema.Schema {
 		Attributes: map[string]dschema.Attribute{
 			"q": dschema.StringAttribute{Optional: true, MarkdownDescription: "Filter in the console's query syntax: `field:value` matches when the field contains the value (any case), `a,b` is either, `-field:value` excludes, and text without a field searches every field. For example `name:web -action:drop`. Empty lists every object the token may see."},
 			"items": dschema.ListNestedAttribute{Computed: true, MarkdownDescription: "The matching objects.", NestedObject: dschema.NestedAttributeObject{Attributes: map[string]dschema.Attribute{
-				"created_at":  dschema.StringAttribute{Computed: true, MarkdownDescription: "When the object was created; set by the server."},
-				"created_by":  dschema.StringAttribute{Computed: true, MarkdownDescription: "The person or process that created the object; set by the server."},
-				"description": dschema.StringAttribute{Computed: true, MarkdownDescription: "Free text for people: what the object is for. Empty says nothing."},
-				"device":      dschema.StringAttribute{Computed: true, MarkdownDescription: "Name of the bridge such as br0."},
-				"enabled":     dschema.BoolAttribute{Computed: true, MarkdownDescription: "A disabled bridge is kept but not configured."},
-				"id":          dschema.StringAttribute{Computed: true, MarkdownDescription: "The object's identifier (a UUID), stable for its whole life; references and kernel rules name it."},
-				"labels":      dschema.MapAttribute{Computed: true, MarkdownDescription: "Key and value pairs for grouping and filtering objects; Testudo itself reads none of them.", ElementType: types.StringType},
+				"created_at":   dschema.StringAttribute{Computed: true, MarkdownDescription: "When the object was created; set by the server."},
+				"created_by":   dschema.StringAttribute{Computed: true, MarkdownDescription: "The person or process that created the object; set by the server."},
+				"description":  dschema.StringAttribute{Computed: true, MarkdownDescription: "Free text for people: what the object is for. Empty says nothing."},
+				"device":       dschema.StringAttribute{Computed: true, MarkdownDescription: "Name of the bridge such as br0."},
+				"enabled":      dschema.BoolAttribute{Computed: true, MarkdownDescription: "A disabled bridge is kept but not configured."},
+				"filter_ports": dschema.BoolAttribute{Computed: true, MarkdownDescription: "Hands the IP traffic between the bridge's ports to the packet filter (br_netfilter, for this bridge alone): the firewall's rules then also apply to hosts on the same segment, and traffic inside the bridge's zone passes only as the zone (Allow traffic inside the zone) and the rules say. Hosts behind another switch on one port still reach each other there."},
+				"id":           dschema.StringAttribute{Computed: true, MarkdownDescription: "The object's identifier (a UUID), stable for its whole life; references and kernel rules name it."},
+				"labels":       dschema.MapAttribute{Computed: true, MarkdownDescription: "Key and value pairs for grouping and filtering objects; Testudo itself reads none of them.", ElementType: types.StringType},
 				"made_with": dschema.SingleNestedAttribute{Computed: true, MarkdownDescription: "MadeWith is the object this one was made with: the main object of a wizard's result (its NAT rule owns the filter rule that lets the traffic in), or what generated it. Empty for what people made.", Attributes: map[string]dschema.Attribute{
 					"id":   dschema.StringAttribute{Computed: true, MarkdownDescription: "The identifier of the object named."},
 					"kind": dschema.StringAttribute{Computed: true, MarkdownDescription: "The kind of the object named, such as nat_rule."},

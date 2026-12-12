@@ -30,8 +30,8 @@ resource "testudo_credential" %[1]q {
 `, label, name, value)
 }
 
-// TestAccSNMP: an SNMPv3 user and an agent on an interface. (snmp_profile
-// waits for dateo/testudo#46.)
+// TestAccSNMP: an SNMPv3 user and an agent on an interface. Profiles,
+// devices and discoveries are in TestAccSNMPInventory.
 func TestAccSNMP(t *testing.T) {
 	accNeeds(t, "credential", "snmp_user", "snmp_agent")
 	node, dev := accForeignNode(t), accDevice("sn")

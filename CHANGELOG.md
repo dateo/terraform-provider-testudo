@@ -7,6 +7,24 @@ All notable changes to this provider are documented here. The format follows
 ## Unreleased
 
 - Relicensed under Apache-2.0; releases up to v0.2.0 stay under MPL-2.0.
+- Built from Testudo's API schema at `59232fd`.
+
+### Breaking changes
+
+- `testudo_access_policy`: an access policy is a workflow now. `users`, `groups`, `everyone`, `max_duration`, `requires_approval` and `requires_mfa` are gone; `steps` (at least a `who` step first and a `grant` step last) takes their place, with `second_factor`, `approval`, `time`, `device`, `from` and `signed_in_through` steps in between. Rewrite the policy's configuration before you upgrade; Testudo migrated the objects themselves.
+- `testudo_gateway`: `weight` is read-only. Gateways of one group and the same `priority` share the traffic equally; a higher priority is a backup tier.
+
+### Added
+
+- Wi-Fi: `testudo_wifi_radio`, `testudo_wifi_network` and `testudo_wifi_roaming_group`, with their data sources. A network's passphrase is a credential of type `psk`; `passphrase` is not an attribute.
+- Access workflows: `testudo_holiday_calendar` (for `time` steps), `testudo_mdm_connection` (Intune or Jamf, for `device` steps; the client secret is a credential) and `testudo_sign_in_settings` (list: `testudo_sign_in_settings_list`), with their data sources.
+- SNMP inventory: `testudo_snmp_profile`, `testudo_network_device` and `testudo_infra_discovery`, with their data sources, now that Testudo can update and delete SNMP profiles (dateo/testudo#46). A profile's version is `snmp_version`.
+- Data sources only: `testudo_mobile_device` and `testudo_device_certificate` (and their lists). Phones are paired from the Testudo app and device certificates come from a captive portal; Testudo refuses to create either.
+- New attributes of existing kinds: `testudo_access_resource` (`targets`, `pauses_standing`), `testudo_bridge` (`filter_ports`), `testudo_captive_portal` (`hostname`, `tls_port`, `certificate`, `onboard`, sign-in method `sso`), `testudo_node_settings` (mobile push and VPN), `testudo_role` (`require_mfa`), `testudo_wg_peer` (`mobile_device`), `testudo_wg_tunnel` (`group_resources`), and alias type `geoip`.
+
+### Changed
+
+- The generator no longer has the `matches` override in `kinds.yaml`: Testudo's schema describes a filter rule's `from_addresses`, `to_addresses` and `services` as `{ref, literal, negate}` objects itself (dateo/testudo#39). The attributes are unchanged.
 
 ## 0.2.0 (2026-12-01)
 

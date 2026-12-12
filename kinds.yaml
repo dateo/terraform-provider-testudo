@@ -6,13 +6,10 @@
 #   name:   Terraform name without testudo_ (default: kind)
 #   plural: name of the list data source (default: the API path segment)
 #   rename: API field -> Terraform attribute, for names Terraform reserves
-#   matches: fields Testudo sends as Match objects ({ref, literal, negate})
-#            although the schema says reference strings (dateo/testudo#39)
 kinds:
   - kind: zone
   - kind: alias
   - kind: filter_rule
-    matches: [from_addresses, to_addresses, services]
   # Group 1 of #9: firewall and NAT.
   - kind: nat_rule
   - kind: service
@@ -140,9 +137,10 @@ kinds:
   - kind: check_exception
   - kind: policy_set
   - kind: policy_set_instance
-  # Group 6e: infrastructure. snmp_profile waits for dateo/testudo#46
-  # (its version field hides the object's revision, so a profile cannot be
-  # updated or deleted); network_device and infra_discovery need a profile.
+  # Group 6e: infrastructure. A profile's secrets are credentials.
+  - kind: snmp_profile
+  - kind: network_device
+  - kind: infra_discovery
   - kind: snmp_agent
   - kind: snmp_user
   - kind: scan_schedule
@@ -174,3 +172,18 @@ kinds:
   - kind: nac_settings
     plural: nac_settings_list
   - kind: ai_endpoint
+  # Group 7: Wi-Fi, access workflows and phones. A Wi-Fi network's
+  # passphrase and an MDM's client secret are credentials. Phones are paired
+  # from the Testudo app and device certificates come from a captive portal:
+  # Testudo refuses to create either, so they are data sources only.
+  - kind: wifi_radio
+  - kind: wifi_network
+  - kind: wifi_roaming_group
+  - kind: holiday_calendar
+  - kind: mdm_connection
+  - kind: sign_in_settings
+    plural: sign_in_settings_list
+  - kind: mobile_device
+    data_source_only: true
+  - kind: device_certificate
+    data_source_only: true

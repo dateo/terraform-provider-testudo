@@ -50,6 +50,7 @@ resource "testudo_wg_peer" "laptop" {
 - `groups` (Set of String) Groups whose filter rules apply to the peer's traffic. The id of a `testudo_group`.
 - `keepalive` (Number) Sends a keepalive this often, for peers behind NAT; 0 sends none.
 - `labels` (Map of String) Key and value pairs for grouping and filtering objects; Testudo itself reads none of them.
+- `mobile_device` (String) The Testudo app's own peer on this phone (ADR 0042); unpairing the phone removes it. The id of a `testudo_mobile_device`.
 - `overrides` (Attributes List) Values that replace the object's own fields at one site or node; empty means the same everywhere. (see [below for nested schema](#nestedatt--overrides))
 - `scope` (String) Global or one site or one node. Defaults to `global`. Allowed here: `global`, `site`, `node`.
 - `timeouts` (Attributes) (see [below for nested schema](#nestedatt--timeouts))

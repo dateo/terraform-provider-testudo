@@ -39,6 +39,7 @@ resource "testudo_bridge" "lab" {
 
 - `description` (String) Free text for people: what the object is for. Empty says nothing.
 - `enabled` (Boolean) A disabled bridge is kept but not configured.
+- `filter_ports` (Boolean) Hands the IP traffic between the bridge's ports to the packet filter (br_netfilter, for this bridge alone): the firewall's rules then also apply to hosts on the same segment, and traffic inside the bridge's zone passes only as the zone (Allow traffic inside the zone) and the rules say. Hosts behind another switch on one port still reach each other there.
 - `labels` (Map of String) Key and value pairs for grouping and filtering objects; Testudo itself reads none of them.
 - `overrides` (Attributes List) Values that replace the object's own fields at one site or node; empty means the same everywhere. (see [below for nested schema](#nestedatt--overrides))
 - `ports` (Set of String) The interfaces joined to the bridge. The id of a `testudo_interface`.

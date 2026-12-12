@@ -38,6 +38,7 @@ data "testudo_wg_tunnel" "example" {
 - `dns` (List of String) The DNS servers given to clients in their configuration.
 - `enabled` (Boolean) A disabled tunnel is kept but not configured.
 - `endpoint` (String) Host:port that clients connect to; written into client configurations.
+- `group_resources` (Attributes List) Per group of its users, resources whose addresses the clients of members always route into the tunnel, beside their standing access and grants in force; they only route, what a member may reach is still up to policies and grants. (see [below for nested schema](#nestedatt--group_resources))
 - `labels` (Map of String) Key and value pairs for grouping and filtering objects; Testudo itself reads none of them.
 - `listen_port` (Number) The UDP port the tunnel listens on.
 - `made_with` (Attributes) MadeWith is the object this one was made with: the main object of a wizard's result (its NAT rule owns the filter rule that lets the traffic in), or what generated it. Empty for what people made. (see [below for nested schema](#nestedatt--made_with))
@@ -50,6 +51,15 @@ data "testudo_wg_tunnel" "example" {
 - `updated_by` (String) The person or process that last changed the object; set by the server.
 - `version` (Number) Counts the object's changes; a write must name the version it read (If-Match).
 - `zone` (String) The zone the tunnel is in, which the filter rules name. The id of a `testudo_zone`.
+
+<a id="nestedatt--group_resources"></a>
+### Nested Schema for `group_resources`
+
+Read-Only:
+
+- `group` (String) The group whose members get the routes. The id of a `testudo_group`.
+- `resources` (Set of String) The resources whose addresses the members' clients route into the tunnel. The id of a `testudo_access_resource`.
+
 
 <a id="nestedatt--made_with"></a>
 ### Nested Schema for `made_with`

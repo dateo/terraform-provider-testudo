@@ -286,22 +286,6 @@ func TestRejectsUnknownConstructs(t *testing.T) {
 	}
 }
 
-// TestMatchesOverride checks that a matches entry must name a reference
-// array, so it cannot outlive the schema fix it stands in for.
-func TestMatchesOverride(t *testing.T) {
-	for name, tc := range map[string]struct {
-		field, want string
-	}{
-		"schema fixed":  {"overrides", "remove it from matches"},
-		"unknown field": {"nope", `matches lists "nope"`},
-	} {
-		kf := &KindsFile{Kinds: []KindConfig{{Kind: "widget", Matches: []string{tc.field}}, {Kind: "zone"}}}
-		if _, err := Load("testdata/openapi.json", kf); err == nil || !strings.Contains(err.Error(), tc.want) {
-			t.Errorf("%s: err = %v, want %q", name, err, tc.want)
-		}
-	}
-}
-
 // TestCreateKeysChecks: create_keys must name a POST whose answer holds
 // only hidden and computed fields, so no secret it returns reaches state.
 func TestCreateKeysChecks(t *testing.T) {
@@ -336,7 +320,7 @@ func TestWriteOnlyValueChecks(t *testing.T) {
 		"bad on_create":   {WriteOnlyValue{Field: "secret", Set: "zones/{id}/secret", OnCreate: "later"}, `on_create "later"`},
 	} {
 		wv := tc.wv
-		kf := &KindsFile{Kinds: []KindConfig{{Kind: "widget", Matches: []string{"sources"}, CreateKeys: "widget-key", Computed: []string{"pubkey"}}, {Kind: "zone", WriteOnlyValue: &wv}}}
+		kf := &KindsFile{Kinds: []KindConfig{{Kind: "widget", CreateKeys: "widget-key", Computed: []string{"pubkey"}}, {Kind: "zone", WriteOnlyValue: &wv}}}
 		if _, err := Load("testdata/openapi.json", kf); err == nil || !strings.Contains(err.Error(), tc.want) {
 			t.Errorf("%s: err = %v, want %q", name, err, tc.want)
 		}
@@ -390,7 +374,7 @@ func TestRemovesStaleFiles(t *testing.T) {
 // replace_on, and their refusals.
 func TestCreateKeysByAndReplace(t *testing.T) {
 	base := func() KindConfig {
-		return KindConfig{Kind: "widget", Matches: []string{"sources"}, CreateKeys: "widget-key", Computed: []string{"pubkey"}}
+		return KindConfig{Kind: "widget", CreateKeys: "widget-key", Computed: []string{"pubkey"}}
 	}
 	kc := base()
 	kc.CreateKeysBy = []CreateKeysCase{{When: map[string]string{"mode": "url"}, Path: "widget-issue", Body: []string{"name"},

@@ -39,6 +39,7 @@ Read-Only:
 - `description` (String) Free text for people: what the object is for. Empty says nothing.
 - `device` (String) Name of the bridge such as br0.
 - `enabled` (Boolean) A disabled bridge is kept but not configured.
+- `filter_ports` (Boolean) Hands the IP traffic between the bridge's ports to the packet filter (br_netfilter, for this bridge alone): the firewall's rules then also apply to hosts on the same segment, and traffic inside the bridge's zone passes only as the zone (Allow traffic inside the zone) and the rules say. Hosts behind another switch on one port still reach each other there.
 - `id` (String) The object's identifier (a UUID), stable for its whole life; references and kernel rules name it.
 - `labels` (Map of String) Key and value pairs for grouping and filtering objects; Testudo itself reads none of them.
 - `made_with` (Attributes) MadeWith is the object this one was made with: the main object of a wizard's result (its NAT rule owns the filter rule that lets the traffic in), or what generated it. Empty for what people made. (see [below for nested schema](#nestedatt--items--made_with))

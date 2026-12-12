@@ -31,6 +31,7 @@ var captivePortalKind = &kindSpec{
 	Path:       "captive-portals",
 	Label:      "captive portal",
 	Attrs: []*attrSpec{
+		{Name: "certificate", JSON: "certificate", Type: tString},
 		{Name: "created_at", JSON: "created_at", Type: tString, ReadOnly: true, DateTime: true},
 		{Name: "created_by", JSON: "created_by", Type: tString, ReadOnly: true},
 		{Name: "description", JSON: "description", Type: tString},
@@ -38,6 +39,7 @@ var captivePortalKind = &kindSpec{
 		{Name: "duration", JSON: "duration", Type: tString},
 		{Name: "enabled", JSON: "enabled", Type: tBool},
 		{Name: "garden", JSON: "garden", Type: tSet, Elem: tString},
+		{Name: "hostname", JSON: "hostname", Type: tString},
 		{Name: "id", JSON: "id", Type: tString, ReadOnly: true},
 		{Name: "labels", JSON: "labels", Type: tMap, Elem: tString},
 		{Name: "made_with", JSON: "made_with", Type: tObject, ReadOnly: true, Attrs: []*attrSpec{
@@ -46,6 +48,7 @@ var captivePortalKind = &kindSpec{
 		}},
 		{Name: "methods", JSON: "methods", Type: tList, Elem: tString},
 		{Name: "name", JSON: "name", Type: tString},
+		{Name: "onboard", JSON: "onboard", Type: tString},
 		{Name: "overrides", JSON: "overrides", Type: tListObject, Attrs: []*attrSpec{
 			{Name: "scope", JSON: "scope", Type: tString},
 			{Name: "values", JSON: "values", Type: tJSON},
@@ -60,6 +63,7 @@ var captivePortalKind = &kindSpec{
 		{Name: "smtp_user", JSON: "smtp_user", Type: tString},
 		{Name: "terms", JSON: "terms", Type: tString},
 		{Name: "title", JSON: "title", Type: tString},
+		{Name: "tls_port", JSON: "tls_port", Type: tInt64},
 		{Name: "updated_at", JSON: "updated_at", Type: tString, ReadOnly: true, DateTime: true},
 		{Name: "updated_by", JSON: "updated_by", Type: tString, ReadOnly: true},
 		{Name: "version", JSON: "version", Type: tInt64, ReadOnly: true},
@@ -84,6 +88,7 @@ func captivePortalResourceSchema(ctx context.Context) rschema.Schema {
 	return rschema.Schema{
 		MarkdownDescription: "Manages a Testudo captive portal (`/api/v1/captive-portals`). Secrets Testudo holds for this object (`smtp_password`) are not attributes and never reach state; updates leave them as they are.\n\nEvery change is applied in Testudo right away and confirmed by the provider (commit-confirm); see the commit-confirm guide. Import by id.",
 		Attributes: map[string]rschema.Attribute{
+			"certificate":      rschema.StringAttribute{Optional: true, MarkdownDescription: "The portal's certificate for HTTPS; empty lets the local authority issue one for the host name and the node's addresses in the portal's zones (devices warn until they trust the authority). The id of a `testudo_certificate`."},
 			"created_at":       rschema.StringAttribute{Computed: true, MarkdownDescription: "When the object was created; set by the server.", PlanModifiers: []planmodifier.String{stringplanmodifier.UseStateForUnknown()}},
 			"created_by":       rschema.StringAttribute{Computed: true, MarkdownDescription: "The person or process that created the object; set by the server.", PlanModifiers: []planmodifier.String{stringplanmodifier.UseStateForUnknown()}},
 			"description":      rschema.StringAttribute{Optional: true, MarkdownDescription: "Free text for people: what the object is for. Empty says nothing.", Validators: []validator.String{stringvalidator.LengthAtMost(512)}},
@@ -91,19 +96,21 @@ func captivePortalResourceSchema(ctx context.Context) rschema.Schema {
 			"duration":         rschema.StringAttribute{Optional: true, MarkdownDescription: "How long a sign-in lasts; empty is 8h; a voucher has its own.", Validators: []validator.String{stringvalidator.RegexMatches(regexp.MustCompile(`^([0-9]+(\.[0-9]+)?(ms|s|m|h))+$`), "must match ^([0-9]+(\\.[0-9]+)?(ms|s|m|h))+$")}},
 			"enabled":          rschema.BoolAttribute{Optional: true, MarkdownDescription: "A disabled portal lets nobody in through it and is not served."},
 			"garden":           rschema.SetAttribute{Optional: true, MarkdownDescription: "Destinations guests reach before signing in. Ids of `testudo_alias`, `testudo_host` or `testudo_host_group` objects.", ElementType: types.StringType, Validators: []validator.Set{setvalidator.SizeAtMost(16)}},
+			"hostname":         rschema.StringAttribute{Optional: true, MarkdownDescription: "The portal's name such as portal.example.com: in its certificate and the address single sign-on returns to (needed for sso). A DNS record must point it at the node; empty uses the node's address in the guest zone."},
 			"id":               rschema.StringAttribute{Computed: true, MarkdownDescription: "The object's identifier (a UUID), stable for its whole life; references and kernel rules name it.", PlanModifiers: []planmodifier.String{stringplanmodifier.UseStateForUnknown()}},
 			"labels":           rschema.MapAttribute{Optional: true, MarkdownDescription: "Key and value pairs for grouping and filtering objects; Testudo itself reads none of them.", ElementType: types.StringType, Validators: []validator.Map{mapvalidator.SizeAtMost(32)}},
 			"made_with": rschema.SingleNestedAttribute{Computed: true, MarkdownDescription: "MadeWith is the object this one was made with: the main object of a wizard's result (its NAT rule owns the filter rule that lets the traffic in), or what generated it. Empty for what people made.", Attributes: map[string]rschema.Attribute{
 				"id":   rschema.StringAttribute{Computed: true, MarkdownDescription: "The identifier of the object named."},
 				"kind": rschema.StringAttribute{Computed: true, MarkdownDescription: "The kind of the object named, such as nat_rule."},
 			}},
-			"methods": rschema.ListAttribute{Required: true, MarkdownDescription: "Vouchers: codes staff hand out; directory: accounts of the console's users and directories; terms: accepting the terms; register: a code sent to an email address.", ElementType: types.StringType, Validators: []validator.List{listvalidator.SizeAtLeast(1), listvalidator.SizeAtMost(4), listvalidator.ValueStringsAre(stringvalidator.OneOf("vouchers", "directory", "terms", "register"))}},
+			"methods": rschema.ListAttribute{Required: true, MarkdownDescription: "Vouchers: codes staff hand out; directory: accounts of the console's users and directories; terms: accepting the terms; register: a code sent to an email address.", ElementType: types.StringType, Validators: []validator.List{listvalidator.SizeAtLeast(1), listvalidator.SizeAtMost(4), listvalidator.ValueStringsAre(stringvalidator.OneOf("vouchers", "directory", "sso", "terms", "register"))}},
 			"name":    rschema.StringAttribute{Required: true, MarkdownDescription: "Unique per type; letters digits dot dash underscore.", Validators: []validator.String{stringvalidator.LengthAtLeast(1), stringvalidator.RegexMatches(regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._-]{0,62}$`), "must match ^[A-Za-z0-9][A-Za-z0-9._-]{0,62}$")}},
+			"onboard": rschema.StringAttribute{Optional: true, MarkdownDescription: "The Enterprise Wi-Fi network the portal sets devices up for: after signing in with an account (not a voucher) a person gets a device certificate for it and the settings. The id of a `testudo_wifi_network`."},
 			"overrides": rschema.ListNestedAttribute{Optional: true, MarkdownDescription: "Values that replace the object's own fields at one site or node; empty means the same everywhere.", NestedObject: rschema.NestedAttributeObject{Attributes: map[string]rschema.Attribute{
 				"scope":  rschema.StringAttribute{Required: true, MarkdownDescription: "The site or node where the values apply.", Validators: []validator.String{stringvalidator.LengthAtLeast(1), stringvalidator.RegexMatches(regexp.MustCompile(`^(global|(site|node):[0-9a-f-]{36})$`), "must match ^(global|(site|node):[0-9a-f-]{36})$"), stringvalidator.NoneOf("global")}},
 				"values": rschema.StringAttribute{Required: true, MarkdownDescription: "The fields replaced there and their values, by JSON name. A JSON object; use `jsonencode()`.", CustomType: jsontypes.NormalizedType{}},
 			}}},
-			"port":             rschema.Int64Attribute{Optional: true, MarkdownDescription: "Where the node serves the portal page; empty is 8008.", Validators: []validator.Int64{int64validator.AtLeast(1), int64validator.AtMost(65535)}},
+			"port":             rschema.Int64Attribute{Optional: true, MarkdownDescription: "Where plain HTTP is caught and sent on to the portal on HTTPS; empty is 8008.", Validators: []validator.Int64{int64validator.AtLeast(1), int64validator.AtMost(65535)}},
 			"register_domains": rschema.ListAttribute{Optional: true, MarkdownDescription: "Only addresses of these domains register; empty is any.", ElementType: types.StringType, Validators: []validator.List{listvalidator.SizeAtMost(32)}},
 			"remediation":      rschema.StringAttribute{Optional: true, MarkdownDescription: "Shown to a device in network access quarantine with the reason. Such a device cannot sign in here.", Validators: []validator.String{stringvalidator.LengthAtMost(4096)}},
 			"scope":            rschema.StringAttribute{Optional: true, Computed: true, MarkdownDescription: "Global or one site or one node. Defaults to `global`. Allowed here: `global`, `site`, `node`.", Validators: []validator.String{stringvalidator.RegexMatches(regexp.MustCompile(`^(global|site:[0-9a-f-]{36}|node:[0-9a-f-]{36})$`), "must be one of the scopes this kind allows: global, site, node"), stringvalidator.LengthAtLeast(1), stringvalidator.RegexMatches(regexp.MustCompile(`^(global|(site|node):[0-9a-f-]{36})$`), "must match ^(global|(site|node):[0-9a-f-]{36})$")}, Default: stringdefault.StaticString("global")},
@@ -113,6 +120,7 @@ func captivePortalResourceSchema(ctx context.Context) rschema.Schema {
 			"smtp_user":        rschema.StringAttribute{Optional: true, MarkdownDescription: "The account name for the mail server; empty sends without logging in.", Validators: []validator.String{stringvalidator.LengthAtMost(256)}},
 			"terms":            rschema.StringAttribute{Optional: true, MarkdownDescription: "Shown on the page; every guest accepts them when set.", Validators: []validator.String{stringvalidator.LengthAtMost(16384)}},
 			"title":            rschema.StringAttribute{Optional: true, MarkdownDescription: "The heading of the portal's page; empty shows the portal's name.", Validators: []validator.String{stringvalidator.LengthAtMost(128)}},
+			"tls_port":         rschema.Int64Attribute{Optional: true, MarkdownDescription: "Where the node serves the portal page on HTTPS; empty is the plain-HTTP port plus one (8009).", Validators: []validator.Int64{int64validator.AtLeast(1), int64validator.AtMost(65535)}},
 			"updated_at":       rschema.StringAttribute{Computed: true, MarkdownDescription: "When the object last changed; set by the server."},
 			"updated_by":       rschema.StringAttribute{Computed: true, MarkdownDescription: "The person or process that last changed the object; set by the server."},
 			"version":          rschema.Int64Attribute{Computed: true, MarkdownDescription: "Counts the object's changes; a write must name the version it read (If-Match)."},
@@ -130,6 +138,7 @@ func captivePortalDataSourceSchema(_ context.Context) dschema.Schema {
 	return dschema.Schema{
 		MarkdownDescription: "Looks up one Testudo captive portal by `id` or `name`.",
 		Attributes: map[string]dschema.Attribute{
+			"certificate":      dschema.StringAttribute{Computed: true, MarkdownDescription: "The portal's certificate for HTTPS; empty lets the local authority issue one for the host name and the node's addresses in the portal's zones (devices warn until they trust the authority). The id of a `testudo_certificate`."},
 			"created_at":       dschema.StringAttribute{Computed: true, MarkdownDescription: "When the object was created; set by the server."},
 			"created_by":       dschema.StringAttribute{Computed: true, MarkdownDescription: "The person or process that created the object; set by the server."},
 			"description":      dschema.StringAttribute{Computed: true, MarkdownDescription: "Free text for people: what the object is for. Empty says nothing."},
@@ -137,6 +146,7 @@ func captivePortalDataSourceSchema(_ context.Context) dschema.Schema {
 			"duration":         dschema.StringAttribute{Computed: true, MarkdownDescription: "How long a sign-in lasts; empty is 8h; a voucher has its own."},
 			"enabled":          dschema.BoolAttribute{Computed: true, MarkdownDescription: "A disabled portal lets nobody in through it and is not served."},
 			"garden":           dschema.SetAttribute{Computed: true, MarkdownDescription: "Destinations guests reach before signing in. Ids of `testudo_alias`, `testudo_host` or `testudo_host_group` objects.", ElementType: types.StringType},
+			"hostname":         dschema.StringAttribute{Computed: true, MarkdownDescription: "The portal's name such as portal.example.com: in its certificate and the address single sign-on returns to (needed for sso). A DNS record must point it at the node; empty uses the node's address in the guest zone."},
 			"id":               dschema.StringAttribute{Optional: true, Computed: true, MarkdownDescription: "The object's identifier (a UUID), stable for its whole life; references and kernel rules name it."},
 			"labels":           dschema.MapAttribute{Computed: true, MarkdownDescription: "Key and value pairs for grouping and filtering objects; Testudo itself reads none of them.", ElementType: types.StringType},
 			"made_with": dschema.SingleNestedAttribute{Computed: true, MarkdownDescription: "MadeWith is the object this one was made with: the main object of a wizard's result (its NAT rule owns the filter rule that lets the traffic in), or what generated it. Empty for what people made.", Attributes: map[string]dschema.Attribute{
@@ -145,11 +155,12 @@ func captivePortalDataSourceSchema(_ context.Context) dschema.Schema {
 			}},
 			"methods": dschema.ListAttribute{Computed: true, MarkdownDescription: "Vouchers: codes staff hand out; directory: accounts of the console's users and directories; terms: accepting the terms; register: a code sent to an email address.", ElementType: types.StringType},
 			"name":    dschema.StringAttribute{Optional: true, Computed: true, MarkdownDescription: "Unique per type; letters digits dot dash underscore."},
+			"onboard": dschema.StringAttribute{Computed: true, MarkdownDescription: "The Enterprise Wi-Fi network the portal sets devices up for: after signing in with an account (not a voucher) a person gets a device certificate for it and the settings. The id of a `testudo_wifi_network`."},
 			"overrides": dschema.ListNestedAttribute{Computed: true, MarkdownDescription: "Values that replace the object's own fields at one site or node; empty means the same everywhere.", NestedObject: dschema.NestedAttributeObject{Attributes: map[string]dschema.Attribute{
 				"scope":  dschema.StringAttribute{Computed: true, MarkdownDescription: "The site or node where the values apply."},
 				"values": dschema.StringAttribute{Computed: true, MarkdownDescription: "The fields replaced there and their values, by JSON name. A JSON object; use `jsonencode()`.", CustomType: jsontypes.NormalizedType{}},
 			}}},
-			"port":             dschema.Int64Attribute{Computed: true, MarkdownDescription: "Where the node serves the portal page; empty is 8008."},
+			"port":             dschema.Int64Attribute{Computed: true, MarkdownDescription: "Where plain HTTP is caught and sent on to the portal on HTTPS; empty is 8008."},
 			"register_domains": dschema.ListAttribute{Computed: true, MarkdownDescription: "Only addresses of these domains register; empty is any.", ElementType: types.StringType},
 			"remediation":      dschema.StringAttribute{Computed: true, MarkdownDescription: "Shown to a device in network access quarantine with the reason. Such a device cannot sign in here."},
 			"scope":            dschema.StringAttribute{Computed: true, MarkdownDescription: "Global or one site or one node. Defaults to `global`. Allowed here: `global`, `site`, `node`."},
@@ -159,6 +170,7 @@ func captivePortalDataSourceSchema(_ context.Context) dschema.Schema {
 			"smtp_user":        dschema.StringAttribute{Computed: true, MarkdownDescription: "The account name for the mail server; empty sends without logging in."},
 			"terms":            dschema.StringAttribute{Computed: true, MarkdownDescription: "Shown on the page; every guest accepts them when set."},
 			"title":            dschema.StringAttribute{Computed: true, MarkdownDescription: "The heading of the portal's page; empty shows the portal's name."},
+			"tls_port":         dschema.Int64Attribute{Computed: true, MarkdownDescription: "Where the node serves the portal page on HTTPS; empty is the plain-HTTP port plus one (8009)."},
 			"updated_at":       dschema.StringAttribute{Computed: true, MarkdownDescription: "When the object last changed; set by the server."},
 			"updated_by":       dschema.StringAttribute{Computed: true, MarkdownDescription: "The person or process that last changed the object; set by the server."},
 			"version":          dschema.Int64Attribute{Computed: true, MarkdownDescription: "Counts the object's changes; a write must name the version it read (If-Match)."},
@@ -173,6 +185,7 @@ func captivePortalsDataSourceSchema(_ context.Context) dschema.Schema {
 		Attributes: map[string]dschema.Attribute{
 			"q": dschema.StringAttribute{Optional: true, MarkdownDescription: "Filter in the console's query syntax: `field:value` matches when the field contains the value (any case), `a,b` is either, `-field:value` excludes, and text without a field searches every field. For example `name:web -action:drop`. Empty lists every object the token may see."},
 			"items": dschema.ListNestedAttribute{Computed: true, MarkdownDescription: "The matching objects.", NestedObject: dschema.NestedAttributeObject{Attributes: map[string]dschema.Attribute{
+				"certificate":      dschema.StringAttribute{Computed: true, MarkdownDescription: "The portal's certificate for HTTPS; empty lets the local authority issue one for the host name and the node's addresses in the portal's zones (devices warn until they trust the authority). The id of a `testudo_certificate`."},
 				"created_at":       dschema.StringAttribute{Computed: true, MarkdownDescription: "When the object was created; set by the server."},
 				"created_by":       dschema.StringAttribute{Computed: true, MarkdownDescription: "The person or process that created the object; set by the server."},
 				"description":      dschema.StringAttribute{Computed: true, MarkdownDescription: "Free text for people: what the object is for. Empty says nothing."},
@@ -180,6 +193,7 @@ func captivePortalsDataSourceSchema(_ context.Context) dschema.Schema {
 				"duration":         dschema.StringAttribute{Computed: true, MarkdownDescription: "How long a sign-in lasts; empty is 8h; a voucher has its own."},
 				"enabled":          dschema.BoolAttribute{Computed: true, MarkdownDescription: "A disabled portal lets nobody in through it and is not served."},
 				"garden":           dschema.SetAttribute{Computed: true, MarkdownDescription: "Destinations guests reach before signing in. Ids of `testudo_alias`, `testudo_host` or `testudo_host_group` objects.", ElementType: types.StringType},
+				"hostname":         dschema.StringAttribute{Computed: true, MarkdownDescription: "The portal's name such as portal.example.com: in its certificate and the address single sign-on returns to (needed for sso). A DNS record must point it at the node; empty uses the node's address in the guest zone."},
 				"id":               dschema.StringAttribute{Computed: true, MarkdownDescription: "The object's identifier (a UUID), stable for its whole life; references and kernel rules name it."},
 				"labels":           dschema.MapAttribute{Computed: true, MarkdownDescription: "Key and value pairs for grouping and filtering objects; Testudo itself reads none of them.", ElementType: types.StringType},
 				"made_with": dschema.SingleNestedAttribute{Computed: true, MarkdownDescription: "MadeWith is the object this one was made with: the main object of a wizard's result (its NAT rule owns the filter rule that lets the traffic in), or what generated it. Empty for what people made.", Attributes: map[string]dschema.Attribute{
@@ -188,11 +202,12 @@ func captivePortalsDataSourceSchema(_ context.Context) dschema.Schema {
 				}},
 				"methods": dschema.ListAttribute{Computed: true, MarkdownDescription: "Vouchers: codes staff hand out; directory: accounts of the console's users and directories; terms: accepting the terms; register: a code sent to an email address.", ElementType: types.StringType},
 				"name":    dschema.StringAttribute{Computed: true, MarkdownDescription: "Unique per type; letters digits dot dash underscore."},
+				"onboard": dschema.StringAttribute{Computed: true, MarkdownDescription: "The Enterprise Wi-Fi network the portal sets devices up for: after signing in with an account (not a voucher) a person gets a device certificate for it and the settings. The id of a `testudo_wifi_network`."},
 				"overrides": dschema.ListNestedAttribute{Computed: true, MarkdownDescription: "Values that replace the object's own fields at one site or node; empty means the same everywhere.", NestedObject: dschema.NestedAttributeObject{Attributes: map[string]dschema.Attribute{
 					"scope":  dschema.StringAttribute{Computed: true, MarkdownDescription: "The site or node where the values apply."},
 					"values": dschema.StringAttribute{Computed: true, MarkdownDescription: "The fields replaced there and their values, by JSON name. A JSON object; use `jsonencode()`.", CustomType: jsontypes.NormalizedType{}},
 				}}},
-				"port":             dschema.Int64Attribute{Computed: true, MarkdownDescription: "Where the node serves the portal page; empty is 8008."},
+				"port":             dschema.Int64Attribute{Computed: true, MarkdownDescription: "Where plain HTTP is caught and sent on to the portal on HTTPS; empty is 8008."},
 				"register_domains": dschema.ListAttribute{Computed: true, MarkdownDescription: "Only addresses of these domains register; empty is any.", ElementType: types.StringType},
 				"remediation":      dschema.StringAttribute{Computed: true, MarkdownDescription: "Shown to a device in network access quarantine with the reason. Such a device cannot sign in here."},
 				"scope":            dschema.StringAttribute{Computed: true, MarkdownDescription: "Global or one site or one node. Defaults to `global`. Allowed here: `global`, `site`, `node`."},
@@ -202,6 +217,7 @@ func captivePortalsDataSourceSchema(_ context.Context) dschema.Schema {
 				"smtp_user":        dschema.StringAttribute{Computed: true, MarkdownDescription: "The account name for the mail server; empty sends without logging in."},
 				"terms":            dschema.StringAttribute{Computed: true, MarkdownDescription: "Shown on the page; every guest accepts them when set."},
 				"title":            dschema.StringAttribute{Computed: true, MarkdownDescription: "The heading of the portal's page; empty shows the portal's name."},
+				"tls_port":         dschema.Int64Attribute{Computed: true, MarkdownDescription: "Where the node serves the portal page on HTTPS; empty is the plain-HTTP port plus one (8009)."},
 				"updated_at":       dschema.StringAttribute{Computed: true, MarkdownDescription: "When the object last changed; set by the server."},
 				"updated_by":       dschema.StringAttribute{Computed: true, MarkdownDescription: "The person or process that last changed the object; set by the server."},
 				"version":          dschema.Int64Attribute{Computed: true, MarkdownDescription: "Counts the object's changes; a write must name the version it read (If-Match)."},

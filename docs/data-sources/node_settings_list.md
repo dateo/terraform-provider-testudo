@@ -34,6 +34,10 @@ data "testudo_node_settings_list" "all" {
 
 Read-Only:
 
+- `apns_credential` (String) The credential holding the APNs key file (.p8) pushes are signed with; the node sends to Apple directly. The id of a `testudo_credential`.
+- `apns_key_id` (String) The ten characters Apple shows with the key (also in AuthKey_<KEY ID>.p8).
+- `apns_team_id` (String) The team ID of the Apple Developer account that signs the app.
+- `apns_topic` (String) Empty is com.dateo.testudo; set it when you sign the app with your own bundle ID.
 - `assistant_audit_text` (Boolean) Whether the audit log keeps the words of questions and answers (redacted); off keeps what was checked and proposed.
 - `assistant_cloud_budget` (Number) What cloud models may cost in a month, in the endpoints' price currency; empty or 0: no cloud model is asked.
 - `assistant_enabled` (Boolean) The assistant (docs/decisions/0034-ai-assistant.md, AI1): off until an endpoint is named; switched off here for a whole site at once.
@@ -84,6 +88,9 @@ Read-Only:
 - `maxmind_editions` (String) Edition IDs separated by commas.
 - `maxmind_enabled` (Boolean) Enriches addresses with the MaxMind databases.
 - `maxmind_refresh_hours` (Number) How often the databases are checked for updates; 0 takes the default. Unit: h.
+- `mobile_push_enabled` (Boolean) Paired Testudo apps may register for push; a notice says only that something is new and goes through dateo's relay (ADR 0042).
+- `mobile_vpn_enabled` (Boolean) Paired Testudo apps may register their own WireGuard peer; what it reaches is still up to access grants and the filter rules (ADR 0042).
+- `mobile_vpn_tunnel` (String) The tunnel phones get their peer on; empty takes the only road-warrior tunnel. The id of a `testudo_wg_tunnel`.
 - `name` (String) Unique per type; letters digits dot dash underscore.
 - `ntp_mode` (String) System: the time service's servers when it runs here and otherwise the operating system's. One of `system`, `custom`.
 - `ntp_servers` (List of String) Host or address; nts: in front for NTS such as nts:time.cloudflare.com.

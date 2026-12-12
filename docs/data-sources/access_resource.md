@@ -45,12 +45,14 @@ data "testudo_access_resource" "example" {
 - `made_with` (Attributes) MadeWith is the object this one was made with: the main object of a wizard's result (its NAT rule owns the filter rule that lets the traffic in), or what generated it. Empty for what people made. (see [below for nested schema](#nestedatt--made_with))
 - `names` (List of String) The DNS names users reach the resource by, such as db1.corp.example; the resolver that answers on the WireGuard interfaces answers them. A wildcard is not supported yet.
 - `overrides` (Attributes List) Values that replace the object's own fields at one site or node; empty means the same everywhere. (see [below for nested schema](#nestedatt--overrides))
+- `pauses_standing` (Boolean) While a grant to this resource is in force, the person's standing access is paused; their other grants stay.
 - `ports` (String) The ports opened to the target, such as 22 or 8000-8100; empty means all ports of the protocol.
 - `protocol` (String) The transport protocol opened to the target: any, tcp or udp. One of `any`, `tcp`, `udp`.
 - `reach` (String) How users reach the resource: virtual (an address of the access settings' virtual pool, translated to the target on the tunnel's members) or direct (the target itself). Empty is virtual when the resource has names and direct when it has none. Not used by https resources, which are reached through the proxy. One of `virtual`, `direct`.
 - `scope` (String) Global or one site or one node. Defaults to `global`. Allowed here: `global`, `site`, `node`.
 - `target` (String) The address or network the resource is; or name a host (target host) instead.
 - `target_host` (String) A host object whose addresses are the target, in place of a target address; a host named by DNS names follows what they resolve to. Users reach it by the resource's virtual address, which is translated to the host's first address (of each family). The id of a `testudo_host`.
+- `targets` (Attributes List) For a network resource: more destinations (hosts, host groups, aliases, typed addresses and networks such as 10.20.0.0/24), reached directly; a grant opens them all together, and the resource still counts as one network. (see [below for nested schema](#nestedatt--targets))
 - `type` (String) How the resource is reached: network (firewall rules only), ssh or rdp (a brokered session), https (a web application through the proxy, by its names). One of `network`, `ssh`, `rdp`, `https`.
 - `updated_at` (String) When the object last changed; set by the server.
 - `updated_by` (String) The person or process that last changed the object; set by the server.
@@ -73,3 +75,13 @@ Read-Only:
 
 - `scope` (String) The site or node where the values apply.
 - `values` (String) The fields replaced there and their values, by JSON name. A JSON object; use `jsonencode()`.
+
+
+<a id="nestedatt--targets"></a>
+### Nested Schema for `targets`
+
+Read-Only:
+
+- `literal` (String) A value typed in instead of an object: an address or network, or a port or port range.
+- `negate` (Boolean) Matches everything but this term.
+- `ref` (String) The object the term names; empty for a literal. Ids of `testudo_alias`, `testudo_host` or `testudo_host_group` objects.

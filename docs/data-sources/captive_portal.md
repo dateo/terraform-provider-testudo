@@ -28,6 +28,7 @@ data "testudo_captive_portal" "example" {
 
 ### Read-Only
 
+- `certificate` (String) The portal's certificate for HTTPS; empty lets the local authority issue one for the host name and the node's addresses in the portal's zones (devices warn until they trust the authority). The id of a `testudo_certificate`.
 - `created_at` (String) When the object was created; set by the server.
 - `created_by` (String) The person or process that created the object; set by the server.
 - `description` (String) Free text for people: what the object is for. Empty says nothing.
@@ -35,11 +36,13 @@ data "testudo_captive_portal" "example" {
 - `duration` (String) How long a sign-in lasts; empty is 8h; a voucher has its own.
 - `enabled` (Boolean) A disabled portal lets nobody in through it and is not served.
 - `garden` (Set of String) Destinations guests reach before signing in. Ids of `testudo_alias`, `testudo_host` or `testudo_host_group` objects.
+- `hostname` (String) The portal's name such as portal.example.com: in its certificate and the address single sign-on returns to (needed for sso). A DNS record must point it at the node; empty uses the node's address in the guest zone.
 - `labels` (Map of String) Key and value pairs for grouping and filtering objects; Testudo itself reads none of them.
 - `made_with` (Attributes) MadeWith is the object this one was made with: the main object of a wizard's result (its NAT rule owns the filter rule that lets the traffic in), or what generated it. Empty for what people made. (see [below for nested schema](#nestedatt--made_with))
 - `methods` (List of String) Vouchers: codes staff hand out; directory: accounts of the console's users and directories; terms: accepting the terms; register: a code sent to an email address.
+- `onboard` (String) The Enterprise Wi-Fi network the portal sets devices up for: after signing in with an account (not a voucher) a person gets a device certificate for it and the settings. The id of a `testudo_wifi_network`.
 - `overrides` (Attributes List) Values that replace the object's own fields at one site or node; empty means the same everywhere. (see [below for nested schema](#nestedatt--overrides))
-- `port` (Number) Where the node serves the portal page; empty is 8008.
+- `port` (Number) Where plain HTTP is caught and sent on to the portal on HTTPS; empty is 8008.
 - `register_domains` (List of String) Only addresses of these domains register; empty is any.
 - `remediation` (String) Shown to a device in network access quarantine with the reason. Such a device cannot sign in here.
 - `scope` (String) Global or one site or one node. Defaults to `global`. Allowed here: `global`, `site`, `node`.
@@ -49,6 +52,7 @@ data "testudo_captive_portal" "example" {
 - `smtp_user` (String) The account name for the mail server; empty sends without logging in.
 - `terms` (String) Shown on the page; every guest accepts them when set.
 - `title` (String) The heading of the portal's page; empty shows the portal's name.
+- `tls_port` (Number) Where the node serves the portal page on HTTPS; empty is the plain-HTTP port plus one (8009).
 - `updated_at` (String) When the object last changed; set by the server.
 - `updated_by` (String) The person or process that last changed the object; set by the server.
 - `version` (Number) Counts the object's changes; a write must name the version it read (If-Match).

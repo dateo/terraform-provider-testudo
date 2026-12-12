@@ -41,6 +41,7 @@ data "testudo_wg_peer" "example" {
 - `keepalive` (Number) Sends a keepalive this often, for peers behind NAT; 0 sends none.
 - `labels` (Map of String) Key and value pairs for grouping and filtering objects; Testudo itself reads none of them.
 - `made_with` (Attributes) MadeWith is the object this one was made with: the main object of a wizard's result (its NAT rule owns the filter rule that lets the traffic in), or what generated it. Empty for what people made. (see [below for nested schema](#nestedatt--made_with))
+- `mobile_device` (String) The Testudo app's own peer on this phone (ADR 0042); unpairing the phone removes it. The id of a `testudo_mobile_device`.
 - `overrides` (Attributes List) Values that replace the object's own fields at one site or node; empty means the same everywhere. (see [below for nested schema](#nestedatt--overrides))
 - `public_key` (String) The peer's WireGuard public key.
 - `scope` (String) Global or one site or one node. Defaults to `global`. Allowed here: `global`, `site`, `node`.

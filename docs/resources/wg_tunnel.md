@@ -63,6 +63,7 @@ output "office_public_key" {
 - `dns` (List of String) The DNS servers given to clients in their configuration.
 - `enabled` (Boolean) A disabled tunnel is kept but not configured.
 - `endpoint` (String) Host:port that clients connect to; written into client configurations.
+- `group_resources` (Attributes List) Per group of its users, resources whose addresses the clients of members always route into the tunnel, beside their standing access and grants in force; they only route, what a member may reach is still up to policies and grants. (see [below for nested schema](#nestedatt--group_resources))
 - `labels` (Map of String) Key and value pairs for grouping and filtering objects; Testudo itself reads none of them.
 - `mtu` (Number) The tunnel's MTU; empty takes WireGuard's default (1420). Unit: bytes.
 - `overrides` (Attributes List) Values that replace the object's own fields at one site or node; empty means the same everywhere. (see [below for nested schema](#nestedatt--overrides))
@@ -78,6 +79,15 @@ output "office_public_key" {
 - `updated_at` (String) When the object last changed; set by the server.
 - `updated_by` (String) The person or process that last changed the object; set by the server.
 - `version` (Number) Counts the object's changes; a write must name the version it read (If-Match).
+
+<a id="nestedatt--group_resources"></a>
+### Nested Schema for `group_resources`
+
+Required:
+
+- `group` (String) The group whose members get the routes. The id of a `testudo_group`.
+- `resources` (Set of String) The resources whose addresses the members' clients route into the tunnel. The id of a `testudo_access_resource`.
+
 
 <a id="nestedatt--overrides"></a>
 ### Nested Schema for `overrides`

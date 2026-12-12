@@ -36,6 +36,7 @@ data "testudo_role" "operator" {
 - `made_with` (Attributes) MadeWith is the object this one was made with: the main object of a wizard's result (its NAT rule owns the filter rule that lets the traffic in), or what generated it. Empty for what people made. (see [below for nested schema](#nestedatt--made_with))
 - `overrides` (Attributes List) Values that replace the object's own fields at one site or node; empty means the same everywhere. (see [below for nested schema](#nestedatt--overrides))
 - `permissions` (List of String) What the role may do, as permissions (area:verb, optionally @site or @node).
+- `require_mfa` (Boolean) Its members sign in with a one-time code from an authenticator app, when they come from a source the sign-in settings let Testudo ask (local users when there are no settings). Who has none yet gets a session that can only set one up.
 - `scope` (String) Global or one site or one node. Defaults to `global`. Allowed here: `global`.
 - `updated_at` (String) When the object last changed; set by the server.
 - `updated_by` (String) The person or process that last changed the object; set by the server.

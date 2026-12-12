@@ -39,6 +39,7 @@ resource "testudo_role" "firewall_editors" {
 - `description` (String) Free text for people: what the object is for. Empty says nothing.
 - `labels` (Map of String) Key and value pairs for grouping and filtering objects; Testudo itself reads none of them.
 - `overrides` (Attributes List) Values that replace the object's own fields at one site or node; empty means the same everywhere. (see [below for nested schema](#nestedatt--overrides))
+- `require_mfa` (Boolean) Its members sign in with a one-time code from an authenticator app, when they come from a source the sign-in settings let Testudo ask (local users when there are no settings). Who has none yet gets a session that can only set one up.
 - `scope` (String) Global or one site or one node. Defaults to `global`. Allowed here: `global`.
 - `timeouts` (Attributes) (see [below for nested schema](#nestedatt--timeouts))
 

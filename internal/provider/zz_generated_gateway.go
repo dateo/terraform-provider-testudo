@@ -53,7 +53,7 @@ var gatewayKind = &kindSpec{
 		{Name: "updated_by", JSON: "updated_by", Type: tString, ReadOnly: true},
 		{Name: "version", JSON: "version", Type: tInt64, ReadOnly: true},
 		{Name: "vrf", JSON: "vrf", Type: tString},
-		{Name: "weight", JSON: "weight", Type: tInt64},
+		{Name: "weight", JSON: "weight", Type: tInt64, ReadOnly: true},
 	},
 }
 
@@ -78,7 +78,7 @@ func gatewayResourceSchema(ctx context.Context) rschema.Schema {
 			"created_by":  rschema.StringAttribute{Computed: true, MarkdownDescription: "The person or process that created the object; set by the server.", PlanModifiers: []planmodifier.String{stringplanmodifier.UseStateForUnknown()}},
 			"description": rschema.StringAttribute{Optional: true, MarkdownDescription: "Free text for people: what the object is for. Empty says nothing.", Validators: []validator.String{stringvalidator.LengthAtMost(512)}},
 			"enabled":     rschema.BoolAttribute{Optional: true, MarkdownDescription: "A disabled gateway is not used for routes."},
-			"group":       rschema.StringAttribute{Optional: true, MarkdownDescription: "Gateways of one group share or back each other up by weight; empty is a group of its own.", Validators: []validator.String{stringvalidator.RegexMatches(regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._-]{0,62}$`), "must match ^[A-Za-z0-9][A-Za-z0-9._-]{0,62}$")}},
+			"group":       rschema.StringAttribute{Optional: true, MarkdownDescription: "Gateways of one group share the traffic (the lowest tier) or back each other up (higher tiers); empty is a group of its own.", Validators: []validator.String{stringvalidator.RegexMatches(regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._-]{0,62}$`), "must match ^[A-Za-z0-9][A-Za-z0-9._-]{0,62}$")}},
 			"id":          rschema.StringAttribute{Computed: true, MarkdownDescription: "The object's identifier (a UUID), stable for its whole life; references and kernel rules name it.", PlanModifiers: []planmodifier.String{stringplanmodifier.UseStateForUnknown()}},
 			"interface":   rschema.StringAttribute{Required: true, MarkdownDescription: "The interface the gateway is reached on. The id of a `testudo_interface`."},
 			"labels":      rschema.MapAttribute{Optional: true, MarkdownDescription: "Key and value pairs for grouping and filtering objects; Testudo itself reads none of them.", ElementType: types.StringType, Validators: []validator.Map{mapvalidator.SizeAtMost(32)}},
@@ -98,7 +98,7 @@ func gatewayResourceSchema(ctx context.Context) rschema.Schema {
 			"updated_by": rschema.StringAttribute{Computed: true, MarkdownDescription: "The person or process that last changed the object; set by the server."},
 			"version":    rschema.Int64Attribute{Computed: true, MarkdownDescription: "Counts the object's changes; a write must name the version it read (If-Match)."},
 			"vrf":        rschema.StringAttribute{Optional: true, MarkdownDescription: "The VRF the gateway routes for; empty is the main table. The id of a `testudo_vrf`."},
-			"weight":     rschema.Int64Attribute{Optional: true, MarkdownDescription: "The gateway's share of traffic within its group; 0 makes it a backup.", Validators: []validator.Int64{int64validator.AtLeast(0), int64validator.AtMost(255)}},
+			"weight":     rschema.Int64Attribute{Computed: true, MarkdownDescription: "Not used: the gateways of one tier share the traffic equally (FRR's static routes carry no weight), and a backup is a gateway of a higher tier."},
 			"timeouts":   timeouts.Attributes(ctx, timeouts.Opts{Create: true, Update: true, Delete: true}),
 		},
 	}
@@ -117,7 +117,7 @@ func gatewayDataSourceSchema(_ context.Context) dschema.Schema {
 			"created_by":  dschema.StringAttribute{Computed: true, MarkdownDescription: "The person or process that created the object; set by the server."},
 			"description": dschema.StringAttribute{Computed: true, MarkdownDescription: "Free text for people: what the object is for. Empty says nothing."},
 			"enabled":     dschema.BoolAttribute{Computed: true, MarkdownDescription: "A disabled gateway is not used for routes."},
-			"group":       dschema.StringAttribute{Computed: true, MarkdownDescription: "Gateways of one group share or back each other up by weight; empty is a group of its own."},
+			"group":       dschema.StringAttribute{Computed: true, MarkdownDescription: "Gateways of one group share the traffic (the lowest tier) or back each other up (higher tiers); empty is a group of its own."},
 			"id":          dschema.StringAttribute{Optional: true, Computed: true, MarkdownDescription: "The object's identifier (a UUID), stable for its whole life; references and kernel rules name it."},
 			"interface":   dschema.StringAttribute{Computed: true, MarkdownDescription: "The interface the gateway is reached on. The id of a `testudo_interface`."},
 			"labels":      dschema.MapAttribute{Computed: true, MarkdownDescription: "Key and value pairs for grouping and filtering objects; Testudo itself reads none of them.", ElementType: types.StringType},
@@ -137,7 +137,7 @@ func gatewayDataSourceSchema(_ context.Context) dschema.Schema {
 			"updated_by": dschema.StringAttribute{Computed: true, MarkdownDescription: "The person or process that last changed the object; set by the server."},
 			"version":    dschema.Int64Attribute{Computed: true, MarkdownDescription: "Counts the object's changes; a write must name the version it read (If-Match)."},
 			"vrf":        dschema.StringAttribute{Computed: true, MarkdownDescription: "The VRF the gateway routes for; empty is the main table. The id of a `testudo_vrf`."},
-			"weight":     dschema.Int64Attribute{Computed: true, MarkdownDescription: "The gateway's share of traffic within its group; 0 makes it a backup."},
+			"weight":     dschema.Int64Attribute{Computed: true, MarkdownDescription: "Not used: the gateways of one tier share the traffic equally (FRR's static routes carry no weight), and a backup is a gateway of a higher tier."},
 		},
 	}
 }
@@ -153,7 +153,7 @@ func gatewaysDataSourceSchema(_ context.Context) dschema.Schema {
 				"created_by":  dschema.StringAttribute{Computed: true, MarkdownDescription: "The person or process that created the object; set by the server."},
 				"description": dschema.StringAttribute{Computed: true, MarkdownDescription: "Free text for people: what the object is for. Empty says nothing."},
 				"enabled":     dschema.BoolAttribute{Computed: true, MarkdownDescription: "A disabled gateway is not used for routes."},
-				"group":       dschema.StringAttribute{Computed: true, MarkdownDescription: "Gateways of one group share or back each other up by weight; empty is a group of its own."},
+				"group":       dschema.StringAttribute{Computed: true, MarkdownDescription: "Gateways of one group share the traffic (the lowest tier) or back each other up (higher tiers); empty is a group of its own."},
 				"id":          dschema.StringAttribute{Computed: true, MarkdownDescription: "The object's identifier (a UUID), stable for its whole life; references and kernel rules name it."},
 				"interface":   dschema.StringAttribute{Computed: true, MarkdownDescription: "The interface the gateway is reached on. The id of a `testudo_interface`."},
 				"labels":      dschema.MapAttribute{Computed: true, MarkdownDescription: "Key and value pairs for grouping and filtering objects; Testudo itself reads none of them.", ElementType: types.StringType},
@@ -173,7 +173,7 @@ func gatewaysDataSourceSchema(_ context.Context) dschema.Schema {
 				"updated_by": dschema.StringAttribute{Computed: true, MarkdownDescription: "The person or process that last changed the object; set by the server."},
 				"version":    dschema.Int64Attribute{Computed: true, MarkdownDescription: "Counts the object's changes; a write must name the version it read (If-Match)."},
 				"vrf":        dschema.StringAttribute{Computed: true, MarkdownDescription: "The VRF the gateway routes for; empty is the main table. The id of a `testudo_vrf`."},
-				"weight":     dschema.Int64Attribute{Computed: true, MarkdownDescription: "The gateway's share of traffic within its group; 0 makes it a backup."},
+				"weight":     dschema.Int64Attribute{Computed: true, MarkdownDescription: "Not used: the gateways of one tier share the traffic equally (FRR's static routes carry no weight), and a backup is a gateway of a higher tier."},
 			}}},
 		},
 	}

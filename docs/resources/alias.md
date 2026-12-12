@@ -48,7 +48,7 @@ resource "testudo_alias" "blocked_countries" {
 ### Required
 
 - `name` (String) Unique per type; letters digits dot dash underscore.
-- `type` (String) Identity: the addresses users are behind now (from RADIUS accounting and WireGuard peers); intel: networks the intelligence sources know (countries and autonomous systems and services and threats); fqdn: the addresses DNS names resolve to now, asked again by their TTL (between 1 minute and 1 hour) and loaded without a reload. One of `host`, `network`, `port`, `url_table`, `geoip`, `identity`, `intel`, `fqdn`.
+- `type` (String) Geoip: the networks of the listed countries (two-letter codes) from a country source of the intelligence sources; identity: the addresses users are behind now (from RADIUS accounting and WireGuard peers); intel: networks the intelligence sources know (countries and autonomous systems and services and threats); fqdn: the addresses DNS names resolve to now, asked again by their TTL (between 1 minute and 1 hour) and loaded without a reload. One of `host`, `network`, `port`, `url_table`, `geoip`, `identity`, `intel`, `fqdn`.
 
 ### Optional
 

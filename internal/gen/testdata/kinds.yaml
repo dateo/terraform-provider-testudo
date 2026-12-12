@@ -1,6 +1,5 @@
 kinds:
   - kind: widget
-    matches: [sources]
     create_keys: widget-key
     computed: [pubkey]
   - kind: zone

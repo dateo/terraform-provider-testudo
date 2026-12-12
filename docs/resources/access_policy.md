@@ -16,13 +16,17 @@ Every change is applied in Testudo right away and confirmed by the provider (com
 ## Example Usage
 
 ```terraform
-# Who may ask for the resource, for how long, and whether someone approves.
+# Who may ask for the resource, who approves, and for how long: a workflow
+# of steps that starts with who and ends with grant.
 resource "testudo_access_policy" "web1_ssh" {
-  name              = "netops-web1-ssh"
-  resource          = testudo_access_resource.web1_ssh.id
-  users             = [testudo_user.bob.id]
-  max_duration      = "1h"
-  requires_approval = true
+  name     = "netops-web1-ssh"
+  resource = testudo_access_resource.web1_ssh.id
+  steps = [
+    { type = "who", users = [testudo_user.bob.id] },
+    { type = "second_factor" },
+    { type = "approval" },
+    { type = "grant", max_duration = "1h" },
+  ]
 }
 ```
 
@@ -31,22 +35,17 @@ resource "testudo_access_policy" "web1_ssh" {
 
 ### Required
 
-- `max_duration` (String) For example 4h.
 - `name` (String) Unique per type; letters digits dot dash underscore.
 - `resource` (String) The resource this policy lets people ask for. The id of a `testudo_access_resource`.
+- `steps` (Attributes List) The workflow: checks that must all pass, in order, from who may ask to the longest grant. A step with a guard (when) applies only when the guard holds and is skipped otherwise. (see [below for nested schema](#nestedatt--steps))
 
 ### Optional
 
 - `description` (String) Free text for people: what the object is for. Empty says nothing.
-- `everyone` (Boolean) Lets every signed-in user ask for the resource, besides the users and groups named.
-- `groups` (Set of String) Groups whose members may ask for the resource. The id of a `testudo_group`.
 - `labels` (Map of String) Key and value pairs for grouping and filtering objects; Testudo itself reads none of them.
 - `overrides` (Attributes List) Values that replace the object's own fields at one site or node; empty means the same everywhere. (see [below for nested schema](#nestedatt--overrides))
-- `requires_approval` (Boolean) A request needs an approver's yes; without it a request is granted at once.
-- `requires_mfa` (Boolean) A request needs a second factor at the time of asking.
 - `scope` (String) Global or one site or one node. Defaults to `global`. Allowed here: `global`, `site`, `node`.
 - `timeouts` (Attributes) (see [below for nested schema](#nestedatt--timeouts))
-- `users` (Set of String) Users who may ask for the resource. The id of a `testudo_user`.
 
 ### Read-Only
 
@@ -57,6 +56,61 @@ resource "testudo_access_policy" "web1_ssh" {
 - `updated_at` (String) When the object last changed; set by the server.
 - `updated_by` (String) The person or process that last changed the object; set by the server.
 - `version` (Number) Counts the object's changes; a write must name the version it read (If-Match).
+
+<a id="nestedatt--steps"></a>
+### Nested Schema for `steps`
+
+Required:
+
+- `type` (String) What the step checks: who (the people), signed_in_through (their identity source), from (the VPN or zones), device (the posture the Testudo app reports), time (weekdays and hours), second_factor, approval, or grant (its longest duration). One of `who`, `signed_in_through`, `from`, `device`, `time`, `second_factor`, `approval`, `grant`.
+
+Optional:
+
+- `calendar` (String) time: a holiday calendar whose closed days keep the window shut and whose extra openings open it. The id of a `testudo_holiday_calendar`.
+- `compliant` (Boolean) device: the MDM says the device meets its compliance policies (ADR 0044); needs require_mdm.
+- `days` (List of String) time: the weekdays the access may start on (mon to sun); empty is every day.
+- `disabled` (Boolean) A switched-off step is kept but not checked, for a test; who and grant cannot be switched off.
+- `disk_encrypted` (Boolean) device: the device's storage must be encrypted.
+- `else` (Attributes) What the step checks instead for the people its guard leaves out: signed_in_through, second_factor or approval. Without it they skip the step. (see [below for nested schema](#nestedatt--steps--else))
+- `end_time` (String) time: when the window closes, HH:MM; empty is midnight at the end of the day, and a time before start_time runs into the next day.
+- `everyone` (Boolean) who: every signed-in user, besides the users and groups named.
+- `exclusive_with` (Set of String) grant: resources that are one at a time with this policy's and with each other: a person holds at most one grant in force of them, and a later one waits; its time starts when it comes into force. Empty: grants combine. The id of a `testudo_access_resource`.
+- `groups` (Set of String) who: groups whose members may ask for the resource. The id of a `testudo_group`.
+- `managed` (Boolean) device: the device must be under management (MDM), as the app sees it.
+- `max_duration` (String) grant: the longest a grant lasts, for example 4h.
+- `max_report_age` (String) device: how old the posture report may be; empty is 1h.
+- `min_os_version` (String) device: the oldest operating system version allowed, such as 17.4.
+- `not_jailbroken` (Boolean) device: the MDM has not found the device jailbroken or rooted (ADR 0044); needs require_mdm.
+- `os` (String) device: the operating system the device must run; empty lets any system through. One of `ios`, `android`, `macos`, `windows`, `linux`.
+- `require_mdm` (Boolean) device: only the posture an MDM connection reports counts, not the phone's own report (ADR 0044).
+- `screen_lock` (Boolean) device: the device must have a passcode or screen lock.
+- `sources` (List of String) signed_in_through: the identity sources a person must sign in through, such as oidc or ldap.
+- `start_time` (String) time: when the window opens on those days, HH:MM; empty is 00:00.
+- `time_zone` (String) time: the IANA time zone the days and hours are in, such as Europe/Berlin.
+- `users` (Set of String) who: users who may ask for the resource. The id of a `testudo_user`.
+- `when` (Attributes) The step is checked only when its guard holds and is skipped otherwise; who and grant have no guard. (see [below for nested schema](#nestedatt--steps--when))
+- `zones` (Set of String) from: the zones the access may be used from, by the devices Testudo ties to the person; without a from step, only their WireGuard peers (ADR 0041). The id of a `testudo_zone`.
+
+<a id="nestedatt--steps--else"></a>
+### Nested Schema for `steps.else`
+
+Required:
+
+- `type` (String) The check instead: signed_in_through (an identity source), second_factor or approval. One of `signed_in_through`, `second_factor`, `approval`.
+
+Optional:
+
+- `sources` (List of String) signed_in_through: the identity sources a person must sign in through.
+
+
+<a id="nestedatt--steps--when"></a>
+### Nested Schema for `steps.when`
+
+Optional:
+
+- `signed_in_through` (List of String) The step applies only to people who sign in through one of these identity sources.
+
+
 
 <a id="nestedatt--overrides"></a>
 ### Nested Schema for `overrides`
