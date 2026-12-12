@@ -124,7 +124,7 @@ func accessResourceResourceSchema(ctx context.Context) rschema.Schema {
 			"targets": rschema.ListNestedAttribute{Optional: true, MarkdownDescription: "For a network resource: more destinations (hosts, host groups, aliases, typed addresses and networks such as 10.20.0.0/24), reached directly; a grant opens them all together, and the resource still counts as one network.", NestedObject: rschema.NestedAttributeObject{Attributes: map[string]rschema.Attribute{
 				"literal": rschema.StringAttribute{Optional: true, MarkdownDescription: "A value typed in instead of an object: an address or network, or a port or port range."},
 				"negate":  rschema.BoolAttribute{Optional: true, MarkdownDescription: "Matches everything but this term."},
-				"ref":     rschema.StringAttribute{Optional: true, MarkdownDescription: "The object the term names; empty for a literal."},
+				"ref":     rschema.StringAttribute{Optional: true, MarkdownDescription: "The object the term names; empty for a literal. Ids of `testudo_alias`, `testudo_host` or `testudo_host_group` objects."},
 			}}, Validators: []validator.List{listvalidator.SizeAtMost(64)}},
 			"type":              rschema.StringAttribute{Required: true, MarkdownDescription: "How the resource is reached: network (firewall rules only), ssh or rdp (a brokered session), https (a web application through the proxy, by its names). One of `network`, `ssh`, `rdp`, `https`.", Validators: []validator.String{stringvalidator.OneOf("network", "ssh", "rdp", "https")}},
 			"updated_at":        rschema.StringAttribute{Computed: true, MarkdownDescription: "When the object last changed; set by the server."},
@@ -178,7 +178,7 @@ func accessResourceDataSourceSchema(_ context.Context) dschema.Schema {
 			"targets": dschema.ListNestedAttribute{Computed: true, MarkdownDescription: "For a network resource: more destinations (hosts, host groups, aliases, typed addresses and networks such as 10.20.0.0/24), reached directly; a grant opens them all together, and the resource still counts as one network.", NestedObject: dschema.NestedAttributeObject{Attributes: map[string]dschema.Attribute{
 				"literal": dschema.StringAttribute{Computed: true, MarkdownDescription: "A value typed in instead of an object: an address or network, or a port or port range."},
 				"negate":  dschema.BoolAttribute{Computed: true, MarkdownDescription: "Matches everything but this term."},
-				"ref":     dschema.StringAttribute{Computed: true, MarkdownDescription: "The object the term names; empty for a literal."},
+				"ref":     dschema.StringAttribute{Computed: true, MarkdownDescription: "The object the term names; empty for a literal. Ids of `testudo_alias`, `testudo_host` or `testudo_host_group` objects."},
 			}}},
 			"type":              dschema.StringAttribute{Computed: true, MarkdownDescription: "How the resource is reached: network (firewall rules only), ssh or rdp (a brokered session), https (a web application through the proxy, by its names). One of `network`, `ssh`, `rdp`, `https`."},
 			"updated_at":        dschema.StringAttribute{Computed: true, MarkdownDescription: "When the object last changed; set by the server."},
@@ -229,7 +229,7 @@ func accessResourcesDataSourceSchema(_ context.Context) dschema.Schema {
 				"targets": dschema.ListNestedAttribute{Computed: true, MarkdownDescription: "For a network resource: more destinations (hosts, host groups, aliases, typed addresses and networks such as 10.20.0.0/24), reached directly; a grant opens them all together, and the resource still counts as one network.", NestedObject: dschema.NestedAttributeObject{Attributes: map[string]dschema.Attribute{
 					"literal": dschema.StringAttribute{Computed: true, MarkdownDescription: "A value typed in instead of an object: an address or network, or a port or port range."},
 					"negate":  dschema.BoolAttribute{Computed: true, MarkdownDescription: "Matches everything but this term."},
-					"ref":     dschema.StringAttribute{Computed: true, MarkdownDescription: "The object the term names; empty for a literal."},
+					"ref":     dschema.StringAttribute{Computed: true, MarkdownDescription: "The object the term names; empty for a literal. Ids of `testudo_alias`, `testudo_host` or `testudo_host_group` objects."},
 				}}},
 				"type":              dschema.StringAttribute{Computed: true, MarkdownDescription: "How the resource is reached: network (firewall rules only), ssh or rdp (a brokered session), https (a web application through the proxy, by its names). One of `network`, `ssh`, `rdp`, `https`."},
 				"updated_at":        dschema.StringAttribute{Computed: true, MarkdownDescription: "When the object last changed; set by the server."},

@@ -125,7 +125,7 @@ func filterRuleResourceSchema(ctx context.Context) rschema.Schema {
 			"from_addresses": rschema.ListNestedAttribute{Optional: true, MarkdownDescription: "Hosts and groups and lists or typed addresses and networks; empty is any.", NestedObject: rschema.NestedAttributeObject{Attributes: map[string]rschema.Attribute{
 				"literal": rschema.StringAttribute{Optional: true, MarkdownDescription: "A value typed in instead of an object: an address or network, or a port or port range."},
 				"negate":  rschema.BoolAttribute{Optional: true, MarkdownDescription: "Matches everything but this term."},
-				"ref":     rschema.StringAttribute{Optional: true, MarkdownDescription: "The object the term names; empty for a literal."},
+				"ref":     rschema.StringAttribute{Optional: true, MarkdownDescription: "The object the term names; empty for a literal. Ids of `testudo_alias`, `testudo_host` or `testudo_host_group` objects."},
 			}}, Validators: []validator.List{listvalidator.SizeAtMost(64)}},
 			"from_identities": rschema.SetAttribute{Optional: true, MarkdownDescription: "Only traffic Testudo can tie to one of these; traffic without a known user does not match. Ids of `testudo_user`, `testudo_group` or `testudo_wg_peer` objects.", ElementType: types.StringType, Validators: []validator.Set{setvalidator.SizeAtMost(64)}},
 			"from_interfaces": rschema.SetAttribute{Optional: true, MarkdownDescription: "Narrow the zones they belong to: traffic arriving on these interfaces. Ids of `testudo_interface` or `testudo_wg_tunnel` objects.", ElementType: types.StringType, Validators: []validator.Set{setvalidator.SizeAtMost(32)}},
@@ -158,7 +158,7 @@ func filterRuleResourceSchema(ctx context.Context) rschema.Schema {
 			"services": rschema.ListNestedAttribute{Optional: true, MarkdownDescription: "Services and service groups or typed ports and ranges such as 8000-8100 with the rule's protocol.", NestedObject: rschema.NestedAttributeObject{Attributes: map[string]rschema.Attribute{
 				"literal": rschema.StringAttribute{Optional: true, MarkdownDescription: "A value typed in instead of an object: an address or network, or a port or port range."},
 				"negate":  rschema.BoolAttribute{Optional: true, MarkdownDescription: "Matches everything but this term."},
-				"ref":     rschema.StringAttribute{Optional: true, MarkdownDescription: "The object the term names; empty for a literal."},
+				"ref":     rschema.StringAttribute{Optional: true, MarkdownDescription: "The object the term names; empty for a literal. Ids of `testudo_service`, `testudo_service_group` or `testudo_alias` objects."},
 			}}, Validators: []validator.List{listvalidator.SizeAtMost(64)}},
 			"states":    rschema.ListAttribute{Optional: true, MarkdownDescription: "The connection states matched; empty matches every state.", ElementType: types.StringType, Validators: []validator.List{listvalidator.SizeAtMost(4), listvalidator.ValueStringsAre(stringvalidator.OneOf("new", "established", "related", "invalid"))}},
 			"syn_proxy": rschema.BoolAttribute{Optional: true, MarkdownDescription: "The firewall completes the TCP handshake itself and connects to the server only for clients that complete it: against floods from spoofed addresses; for accept rules over tcp with destination addresses and ports; while a rule uses it the kernel no longer picks up TCP connections it did not see begin."},
@@ -167,7 +167,7 @@ func filterRuleResourceSchema(ctx context.Context) rschema.Schema {
 			"to_addresses": rschema.ListNestedAttribute{Optional: true, MarkdownDescription: "Hosts and groups and lists or typed addresses and networks; empty is any.", NestedObject: rschema.NestedAttributeObject{Attributes: map[string]rschema.Attribute{
 				"literal": rschema.StringAttribute{Optional: true, MarkdownDescription: "A value typed in instead of an object: an address or network, or a port or port range."},
 				"negate":  rschema.BoolAttribute{Optional: true, MarkdownDescription: "Matches everything but this term."},
-				"ref":     rschema.StringAttribute{Optional: true, MarkdownDescription: "The object the term names; empty for a literal."},
+				"ref":     rschema.StringAttribute{Optional: true, MarkdownDescription: "The object the term names; empty for a literal. Ids of `testudo_alias`, `testudo_host` or `testudo_host_group` objects."},
 			}}, Validators: []validator.List{listvalidator.SizeAtMost(64)}},
 			"to_interfaces": rschema.SetAttribute{Optional: true, MarkdownDescription: "Narrow the zones they belong to: traffic leaving on these interfaces. Ids of `testudo_interface` or `testudo_wg_tunnel` objects.", ElementType: types.StringType, Validators: []validator.Set{setvalidator.SizeAtMost(32)}},
 			"to_locations": rschema.SingleNestedAttribute{Optional: true, MarkdownDescription: "Countries regions and autonomous systems of the destination address.", Attributes: map[string]rschema.Attribute{
@@ -204,7 +204,7 @@ func filterRuleDataSourceSchema(_ context.Context) dschema.Schema {
 			"from_addresses": dschema.ListNestedAttribute{Computed: true, MarkdownDescription: "Hosts and groups and lists or typed addresses and networks; empty is any.", NestedObject: dschema.NestedAttributeObject{Attributes: map[string]dschema.Attribute{
 				"literal": dschema.StringAttribute{Computed: true, MarkdownDescription: "A value typed in instead of an object: an address or network, or a port or port range."},
 				"negate":  dschema.BoolAttribute{Computed: true, MarkdownDescription: "Matches everything but this term."},
-				"ref":     dschema.StringAttribute{Computed: true, MarkdownDescription: "The object the term names; empty for a literal."},
+				"ref":     dschema.StringAttribute{Computed: true, MarkdownDescription: "The object the term names; empty for a literal. Ids of `testudo_alias`, `testudo_host` or `testudo_host_group` objects."},
 			}}},
 			"from_identities": dschema.SetAttribute{Computed: true, MarkdownDescription: "Only traffic Testudo can tie to one of these; traffic without a known user does not match. Ids of `testudo_user`, `testudo_group` or `testudo_wg_peer` objects.", ElementType: types.StringType},
 			"from_interfaces": dschema.SetAttribute{Computed: true, MarkdownDescription: "Narrow the zones they belong to: traffic arriving on these interfaces. Ids of `testudo_interface` or `testudo_wg_tunnel` objects.", ElementType: types.StringType},
@@ -237,7 +237,7 @@ func filterRuleDataSourceSchema(_ context.Context) dschema.Schema {
 			"services": dschema.ListNestedAttribute{Computed: true, MarkdownDescription: "Services and service groups or typed ports and ranges such as 8000-8100 with the rule's protocol.", NestedObject: dschema.NestedAttributeObject{Attributes: map[string]dschema.Attribute{
 				"literal": dschema.StringAttribute{Computed: true, MarkdownDescription: "A value typed in instead of an object: an address or network, or a port or port range."},
 				"negate":  dschema.BoolAttribute{Computed: true, MarkdownDescription: "Matches everything but this term."},
-				"ref":     dschema.StringAttribute{Computed: true, MarkdownDescription: "The object the term names; empty for a literal."},
+				"ref":     dschema.StringAttribute{Computed: true, MarkdownDescription: "The object the term names; empty for a literal. Ids of `testudo_service`, `testudo_service_group` or `testudo_alias` objects."},
 			}}},
 			"states":    dschema.ListAttribute{Computed: true, MarkdownDescription: "The connection states matched; empty matches every state.", ElementType: types.StringType},
 			"syn_proxy": dschema.BoolAttribute{Computed: true, MarkdownDescription: "The firewall completes the TCP handshake itself and connects to the server only for clients that complete it: against floods from spoofed addresses; for accept rules over tcp with destination addresses and ports; while a rule uses it the kernel no longer picks up TCP connections it did not see begin."},
@@ -246,7 +246,7 @@ func filterRuleDataSourceSchema(_ context.Context) dschema.Schema {
 			"to_addresses": dschema.ListNestedAttribute{Computed: true, MarkdownDescription: "Hosts and groups and lists or typed addresses and networks; empty is any.", NestedObject: dschema.NestedAttributeObject{Attributes: map[string]dschema.Attribute{
 				"literal": dschema.StringAttribute{Computed: true, MarkdownDescription: "A value typed in instead of an object: an address or network, or a port or port range."},
 				"negate":  dschema.BoolAttribute{Computed: true, MarkdownDescription: "Matches everything but this term."},
-				"ref":     dschema.StringAttribute{Computed: true, MarkdownDescription: "The object the term names; empty for a literal."},
+				"ref":     dschema.StringAttribute{Computed: true, MarkdownDescription: "The object the term names; empty for a literal. Ids of `testudo_alias`, `testudo_host` or `testudo_host_group` objects."},
 			}}},
 			"to_interfaces": dschema.SetAttribute{Computed: true, MarkdownDescription: "Narrow the zones they belong to: traffic leaving on these interfaces. Ids of `testudo_interface` or `testudo_wg_tunnel` objects.", ElementType: types.StringType},
 			"to_locations": dschema.SingleNestedAttribute{Computed: true, MarkdownDescription: "Countries regions and autonomous systems of the destination address.", Attributes: map[string]dschema.Attribute{
@@ -280,7 +280,7 @@ func filterRulesDataSourceSchema(_ context.Context) dschema.Schema {
 				"from_addresses": dschema.ListNestedAttribute{Computed: true, MarkdownDescription: "Hosts and groups and lists or typed addresses and networks; empty is any.", NestedObject: dschema.NestedAttributeObject{Attributes: map[string]dschema.Attribute{
 					"literal": dschema.StringAttribute{Computed: true, MarkdownDescription: "A value typed in instead of an object: an address or network, or a port or port range."},
 					"negate":  dschema.BoolAttribute{Computed: true, MarkdownDescription: "Matches everything but this term."},
-					"ref":     dschema.StringAttribute{Computed: true, MarkdownDescription: "The object the term names; empty for a literal."},
+					"ref":     dschema.StringAttribute{Computed: true, MarkdownDescription: "The object the term names; empty for a literal. Ids of `testudo_alias`, `testudo_host` or `testudo_host_group` objects."},
 				}}},
 				"from_identities": dschema.SetAttribute{Computed: true, MarkdownDescription: "Only traffic Testudo can tie to one of these; traffic without a known user does not match. Ids of `testudo_user`, `testudo_group` or `testudo_wg_peer` objects.", ElementType: types.StringType},
 				"from_interfaces": dschema.SetAttribute{Computed: true, MarkdownDescription: "Narrow the zones they belong to: traffic arriving on these interfaces. Ids of `testudo_interface` or `testudo_wg_tunnel` objects.", ElementType: types.StringType},
@@ -313,7 +313,7 @@ func filterRulesDataSourceSchema(_ context.Context) dschema.Schema {
 				"services": dschema.ListNestedAttribute{Computed: true, MarkdownDescription: "Services and service groups or typed ports and ranges such as 8000-8100 with the rule's protocol.", NestedObject: dschema.NestedAttributeObject{Attributes: map[string]dschema.Attribute{
 					"literal": dschema.StringAttribute{Computed: true, MarkdownDescription: "A value typed in instead of an object: an address or network, or a port or port range."},
 					"negate":  dschema.BoolAttribute{Computed: true, MarkdownDescription: "Matches everything but this term."},
-					"ref":     dschema.StringAttribute{Computed: true, MarkdownDescription: "The object the term names; empty for a literal."},
+					"ref":     dschema.StringAttribute{Computed: true, MarkdownDescription: "The object the term names; empty for a literal. Ids of `testudo_service`, `testudo_service_group` or `testudo_alias` objects."},
 				}}},
 				"states":    dschema.ListAttribute{Computed: true, MarkdownDescription: "The connection states matched; empty matches every state.", ElementType: types.StringType},
 				"syn_proxy": dschema.BoolAttribute{Computed: true, MarkdownDescription: "The firewall completes the TCP handshake itself and connects to the server only for clients that complete it: against floods from spoofed addresses; for accept rules over tcp with destination addresses and ports; while a rule uses it the kernel no longer picks up TCP connections it did not see begin."},
@@ -322,7 +322,7 @@ func filterRulesDataSourceSchema(_ context.Context) dschema.Schema {
 				"to_addresses": dschema.ListNestedAttribute{Computed: true, MarkdownDescription: "Hosts and groups and lists or typed addresses and networks; empty is any.", NestedObject: dschema.NestedAttributeObject{Attributes: map[string]dschema.Attribute{
 					"literal": dschema.StringAttribute{Computed: true, MarkdownDescription: "A value typed in instead of an object: an address or network, or a port or port range."},
 					"negate":  dschema.BoolAttribute{Computed: true, MarkdownDescription: "Matches everything but this term."},
-					"ref":     dschema.StringAttribute{Computed: true, MarkdownDescription: "The object the term names; empty for a literal."},
+					"ref":     dschema.StringAttribute{Computed: true, MarkdownDescription: "The object the term names; empty for a literal. Ids of `testudo_alias`, `testudo_host` or `testudo_host_group` objects."},
 				}}},
 				"to_interfaces": dschema.SetAttribute{Computed: true, MarkdownDescription: "Narrow the zones they belong to: traffic leaving on these interfaces. Ids of `testudo_interface` or `testudo_wg_tunnel` objects.", ElementType: types.StringType},
 				"to_locations": dschema.SingleNestedAttribute{Computed: true, MarkdownDescription: "Countries regions and autonomous systems of the destination address.", Attributes: map[string]dschema.Attribute{

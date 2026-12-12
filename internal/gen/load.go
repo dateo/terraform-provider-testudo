@@ -823,6 +823,11 @@ func (b *builder) attr(p *schemaNode, jsonName, name, where string, top, readOnl
 				return nil, fmt.Errorf("%s: array of free-form objects is not supported", where)
 			}
 			a.Type = TListObject
+			// A Match list ({ref, literal, negate}) names the kinds ref may
+			// be on its items, not on ref.
+			if ref := p.Items.Properties["ref"]; ref != nil && ref.XRef == "" && p.Items.XRef != "" {
+				ref.XRef = p.Items.XRef
+			}
 			inner, err := b.attrs(p.Items, where+"[].", false, readOnly, pathExpr+"("+fmt.Sprintf("%q", name)+").AtAnyListIndex().AtName")
 			if err != nil {
 				return nil, err

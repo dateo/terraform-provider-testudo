@@ -241,11 +241,11 @@
         "ref": {
          "description": "The object the term names; empty for a literal.",
          "format": "uuid",
-         "type": "string",
-         "x-ref": "widget|zone"
+         "type": "string"
         }
        },
-       "type": "object"
+       "type": "object",
+       "x-ref": "widget|zone"
       },
       "maxItems": 64,
       "title": "Sources",

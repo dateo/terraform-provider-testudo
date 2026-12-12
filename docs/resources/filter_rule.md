@@ -126,7 +126,7 @@ Optional:
 
 - `literal` (String) A value typed in instead of an object: an address or network, or a port or port range.
 - `negate` (Boolean) Matches everything but this term.
-- `ref` (String) The object the term names; empty for a literal.
+- `ref` (String) The object the term names; empty for a literal. Ids of `testudo_alias`, `testudo_host` or `testudo_host_group` objects.
 
 
 <a id="nestedatt--from_locations"></a>
@@ -157,7 +157,7 @@ Optional:
 
 - `literal` (String) A value typed in instead of an object: an address or network, or a port or port range.
 - `negate` (Boolean) Matches everything but this term.
-- `ref` (String) The object the term names; empty for a literal.
+- `ref` (String) The object the term names; empty for a literal. Ids of `testudo_service`, `testudo_service_group` or `testudo_alias` objects.
 
 
 <a id="nestedatt--timeouts"></a>
@@ -177,7 +177,7 @@ Optional:
 
 - `literal` (String) A value typed in instead of an object: an address or network, or a port or port range.
 - `negate` (Boolean) Matches everything but this term.
-- `ref` (String) The object the term names; empty for a literal.
+- `ref` (String) The object the term names; empty for a literal. Ids of `testudo_alias`, `testudo_host` or `testudo_host_group` objects.
 
 
 <a id="nestedatt--to_locations"></a>
